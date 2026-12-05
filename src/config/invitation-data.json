@@ -1,0 +1,14 @@
+{
+  "brand": "HOLOLAB",
+  "eventName": "Sự kiện trải nghiệm công nghệ AR · VR · AI",
+  "date": "20/12/2026",
+  "spokenDate": "20 tháng 12 năm 2026",
+  "time": "18:30",
+  "spokenTime": "18 giờ 30",
+  "location": "HoloLab Experience Center",
+  "address": "123 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh",
+  "dressCode": "Smart Casual",
+  "contact": "0909 123 456 | hello@hololab.vn",
+  "closingMessage": "Rất hân hạnh được đón tiếp!",
+  "speechTemplate": "Xin chào anh chị! Em rất vui được thay mặt HOLOLAB gửi đến anh chị lời mời tham dự buổi tiệc đặc biệt của chúng em.\n\nBuổi tiệc sẽ được tổ chức vào lúc {spokenTime}, ngày {spokenDate}, tại {location}, {address}.\n\nĐây sẽ là dịp để chúng ta cùng gặp gỡ, chia sẻ những khoảnh khắc đáng nhớ và tận hưởng những trải nghiệm thú vị.\n\nHOLOLAB rất mong được chào đón anh chị tại sự kiện. Hẹn gặp lại anh chị nhé!"
+}

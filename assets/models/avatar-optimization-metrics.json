@@ -1,0 +1,94 @@
+{
+  "baseline": {
+    "bytes": 122184536,
+    "sizeMiB": 116.52,
+    "meshes": 10,
+    "primitives": 11,
+    "vertices": 107455,
+    "triangles": 184280,
+    "joints": 54,
+    "morphTargets": 52,
+    "materials": 9,
+    "textures": 19,
+    "allKtx2": false,
+    "extensionsUsed": [
+      "KHR_materials_specular",
+      "KHR_materials_anisotropy",
+      "KHR_materials_ior"
+    ]
+  },
+  "lods": {
+    "LOD0": {
+      "file": "assets/models/avatar-lod0.glb",
+      "compressionRatio": 9.04,
+      "sizeReductionPct": 88.94,
+      "bytes": 13517556,
+      "sizeMiB": 12.89,
+      "meshes": 10,
+      "primitives": 11,
+      "vertices": 107455,
+      "triangles": 184280,
+      "joints": 54,
+      "morphTargets": 52,
+      "materials": 8,
+      "textures": 17,
+      "allKtx2": true,
+      "extensionsUsed": [
+        "EXT_meshopt_compression",
+        "KHR_materials_anisotropy",
+        "KHR_materials_ior",
+        "KHR_materials_specular",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ]
+    },
+    "LOD1": {
+      "file": "assets/models/avatar-lod1.glb",
+      "compressionRatio": 9.32,
+      "sizeReductionPct": 89.27,
+      "bytes": 13110904,
+      "sizeMiB": 12.5,
+      "meshes": 10,
+      "primitives": 11,
+      "vertices": 87261,
+      "triangles": 144912,
+      "joints": 54,
+      "morphTargets": 52,
+      "materials": 8,
+      "textures": 17,
+      "allKtx2": true,
+      "extensionsUsed": [
+        "EXT_meshopt_compression",
+        "KHR_materials_anisotropy",
+        "KHR_materials_ior",
+        "KHR_materials_specular",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ]
+    },
+    "LOD2": {
+      "file": "assets/models/avatar-lod2.glb",
+      "compressionRatio": 14.59,
+      "sizeReductionPct": 93.14,
+      "bytes": 8377088,
+      "sizeMiB": 7.99,
+      "meshes": 10,
+      "primitives": 11,
+      "vertices": 80301,
+      "triangles": 131756,
+      "joints": 54,
+      "morphTargets": 52,
+      "materials": 8,
+      "textures": 17,
+      "allKtx2": true,
+      "extensionsUsed": [
+        "EXT_meshopt_compression",
+        "KHR_materials_anisotropy",
+        "KHR_materials_ior",
+        "KHR_materials_specular",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ]
+    }
+  }
+}

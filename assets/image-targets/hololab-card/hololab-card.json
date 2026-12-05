@@ -1,0 +1,27 @@
+{
+  "imagePath": "/assets/image-targets/hololab-card/hololab-card_luminance.png",
+  "metadata": {
+    "brand": "HOLOLAB",
+    "isPlaceholder": false,
+    "sourceFile": "card-v3.png"
+  },
+  "name": "hololab-card",
+  "type": "PLANAR",
+  "properties": {
+    "left": 3,
+    "top": 0,
+    "width": 1084,
+    "height": 1445,
+    "isRotated": false,
+    "originalWidth": 1089,
+    "originalHeight": 1445
+  },
+  "resources": {
+    "originalImage": "hololab-card_original.png",
+    "croppedImage": "hololab-card_cropped.png",
+    "thumbnailImage": "hololab-card_thumbnail.png",
+    "luminanceImage": "hololab-card_luminance.png"
+  },
+  "created": 1796358377676,
+  "updated": 1796358377676
+}
