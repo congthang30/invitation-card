@@ -4,5 +4,7 @@ dist/
 .cache/
 *.log
 .DS_Store
+.env
+.env.*
 Humano_Rig-Plus_080-4620_FbxDae.zip
 girl_NamLong.glb

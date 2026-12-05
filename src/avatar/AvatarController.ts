@@ -89,13 +89,13 @@ export class AvatarController {
   private readonly appearUniforms = {
     uDissolveProgress: { value: 1.0 },
     uFadeOpacity: { value: 1.0 },
-    uAppearMinY: { value: 0.0 },
-    uAppearHeight: { value: 1.66 },
-    uRiseOffsetY: { value: 0.0 },
-    uClipCardPlane: { value: 0.0 },
+    uPortalOrigin: { value: new THREE.Vector3(0, 0, 0) },
+    uPortalUpDivHeight: { value: new THREE.Vector3(0, 1 / 1.67, 0) },
     uScanGlowStrength: { value: 0.0 },
     uEarlyHoloMix: { value: 0.0 },
   }
+  private readonly tmpOrigin = new THREE.Vector3()
+  private readonly tmpTop = new THREE.Vector3()
 
   constructor() {
     this.container = new THREE.Group()
@@ -137,11 +137,11 @@ export class AvatarController {
         .replace(
           '#include <common>',
           `#include <common>
-varying vec3 vAppearLocalPos;`,
+varying vec3 vAppearWorldPos;`,
         )
         .replace(
           '#include <project_vertex>',
-          `vAppearLocalPos = transformed;
+          `vAppearWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
 #include <project_vertex>`,
         )
 
@@ -151,13 +151,11 @@ varying vec3 vAppearLocalPos;`,
           `#include <common>
 uniform float uDissolveProgress;
 uniform float uFadeOpacity;
-uniform float uAppearMinY;
-uniform float uAppearHeight;
-uniform float uRiseOffsetY;
-uniform float uClipCardPlane;
+uniform vec3 uPortalOrigin;
+uniform vec3 uPortalUpDivHeight;
 uniform float uScanGlowStrength;
 uniform float uEarlyHoloMix;
-varying vec3 vAppearLocalPos;
+varying vec3 vAppearWorldPos;
 
 float appearHash3(vec3 p) {
   p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
@@ -187,19 +185,16 @@ float appearNoise(vec3 x) {
         .replace(
           '#include <alphatest_fragment>',
           `#include <alphatest_fragment>
-if (uClipCardPlane > 0.5 && (vAppearLocalPos.y + uRiseOffsetY - uAppearMinY) < -0.002) {
-  discard;
-}
 if (uFadeOpacity < 0.999) {
   if (uFadeOpacity <= 0.001) discard;
   float appearIgn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   if (appearIgn > uFadeOpacity) discard;
 }
-float appearH = clamp((vAppearLocalPos.y - uAppearMinY) / max(0.1, uAppearHeight), 0.0, 1.0);
+float appearH = clamp(dot(vAppearWorldPos - uPortalOrigin, uPortalUpDivHeight), 0.0, 1.0);
 float appearDist = -1.0;
 if (uDissolveProgress < 0.999 || uScanGlowStrength > 0.001) {
-  float appearN = (appearNoise(vAppearLocalPos * 14.0) - 0.5) * 0.055;
-  float appearEdge = uDissolveProgress * 1.12 - 0.06;
+  float appearN = (appearNoise(vAppearWorldPos * 14.0) - 0.5) * 0.038;
+  float appearEdge = uDissolveProgress * 1.08 - 0.04;
   appearDist = (appearH + appearN) - appearEdge;
   if (uDissolveProgress < 0.999 && appearDist > 0.0) discard;
 }`,
@@ -209,15 +204,18 @@ if (uDissolveProgress < 0.999 || uScanGlowStrength > 0.001) {
           `#include <emissivemap_fragment>
 if (uScanGlowStrength > 0.001 || uEarlyHoloMix > 0.001) {
   float ndotv = clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0);
-  float appearFresnel = pow(1.0 - ndotv, 2.6);
+  float appearFresnel = pow(1.0 - ndotv, 2.5);
   if (uScanGlowStrength > 0.001) {
-    float scanLine = exp(-pow(appearDist / 0.016, 2.0)) * step(appearDist, 0.002);
-    float scanTrail = smoothstep(-0.11, 0.0, appearDist) * step(appearDist, 0.002) * 0.25;
-    vec3 scanCol = mix(vec3(0.76, 0.92, 1.0), vec3(1.0, 0.98, 0.94), scanLine);
-    totalEmissiveRadiance += scanCol * (scanLine * 0.85 + scanTrail * (0.4 + 0.6 * appearFresnel)) * uScanGlowStrength;
+    float scanLine = exp(-pow(appearDist / 0.018, 2.0)) * step(appearDist, 0.002);
+    float scanTrail = smoothstep(-0.12, 0.0, appearDist) * step(appearDist, 0.002) * 0.28;
+    vec3 goldCore = vec3(1.0, 0.90, 0.48);
+    vec3 crimsonGold = vec3(0.96, 0.55, 0.16);
+    vec3 scanCol = mix(crimsonGold, goldCore, scanLine);
+    totalEmissiveRadiance += scanCol * (scanLine * 0.95 + scanTrail * (0.4 + 0.6 * appearFresnel)) * uScanGlowStrength;
   }
   if (uEarlyHoloMix > 0.001) {
-    totalEmissiveRadiance += vec3(0.80, 0.93, 1.0) * appearFresnel * uEarlyHoloMix;
+    vec3 tetGold = vec3(1.0, 0.82, 0.32);
+    totalEmissiveRadiance += tetGold * appearFresnel * uEarlyHoloMix;
   }
 }`,
         )
@@ -323,13 +321,24 @@ if (uScanGlowStrength > 0.001 || uEarlyHoloMix > 0.001) {
       root.position.y -= box.min.y
       this.avatarHeight = Math.max(0.5, box.max.y - box.min.y)
     }
+    this.syncWorldBasis()
+  }
 
-    if (Number.isFinite(geomMinY) && Number.isFinite(geomMaxY) && geomMaxY > geomMinY) {
-      this.appearUniforms.uAppearMinY.value = geomMinY
-      this.appearUniforms.uAppearHeight.value = Math.max(0.5, geomMaxY - geomMinY)
+  /**
+   * Updates world-space origin and up-vector uniforms from `this.container.matrixWorld`
+   * so feet-to-head dissolve works identically across quantized meshes, tilts, and AR scales.
+   */
+  syncWorldBasis(): void {
+    this.container.updateMatrixWorld(true)
+    this.tmpOrigin.set(0, 0, 0).applyMatrix4(this.container.matrixWorld)
+    this.tmpTop.set(0, this.avatarHeight, 0).applyMatrix4(this.container.matrixWorld)
+    this.tmpTop.sub(this.tmpOrigin)
+    const lenSq = this.tmpTop.lengthSq()
+    this.appearUniforms.uPortalOrigin.value.copy(this.tmpOrigin)
+    if (lenSq > 1e-6) {
+      this.appearUniforms.uPortalUpDivHeight.value.copy(this.tmpTop).divideScalar(lenSq)
     } else {
-      this.appearUniforms.uAppearMinY.value = 0
-      this.appearUniforms.uAppearHeight.value = this.avatarHeight
+      this.appearUniforms.uPortalUpDivHeight.value.set(0, 1 / Math.max(0.5, this.avatarHeight), 0)
     }
   }
 
@@ -380,10 +389,10 @@ if (uScanGlowStrength > 0.001 || uEarlyHoloMix > 0.001) {
     return {
       dissolveProgress: this.appearUniforms.uDissolveProgress.value,
       fadeOpacity: this.appearUniforms.uFadeOpacity.value,
-      appearMinY: this.appearUniforms.uAppearMinY.value,
-      appearHeight: this.appearUniforms.uAppearHeight.value,
-      riseOffsetY: this.appearUniforms.uRiseOffsetY.value,
-      clipCardPlane: this.appearUniforms.uClipCardPlane.value,
+      appearMinY: 0,
+      appearHeight: this.avatarHeight,
+      riseOffsetY: this.container.position.y,
+      clipCardPlane: 0,
       scanGlowStrength: this.appearUniforms.uScanGlowStrength.value,
       earlyHoloMix: this.appearUniforms.uEarlyHoloMix.value,
       scale: this.container.scale.x,
@@ -392,8 +401,8 @@ if (uScanGlowStrength > 0.001 || uEarlyHoloMix > 0.001) {
   }
 
   /**
-   * Drives grounded scale-up, gentle vertical rise, feet-to-head dissolve, and
-   * subtle scanline edge during APPEARING (`0..1`), returning cleanly to pure PBR at `1`.
+   * Drives grounded stance, subtle vertical settle, feet-to-head shader dissolve,
+   * and warm Tet golden scanline + arrival pulse during APPEARING (`0..1`), returning to pure PBR at `1`.
    */
   setAppearanceProgress(
     progress: number,
@@ -401,27 +410,27 @@ if (uScanGlowStrength > 0.001 || uEarlyHoloMix > 0.001) {
     visibilityAlpha = 1,
   ): void {
     const p = clamp01(progress)
-    const scaleEased = 1 - Math.pow(1 - p, 4)
-    const scale = 0.86 + 0.14 * scaleEased
+    const scaleEased = 1 - Math.pow(1 - p, 3)
+    const scale = 0.9 + 0.1 * scaleEased
     const riseEased = 1 - Math.pow(1 - p, 3)
-    const riseOffsetY = p >= 1 ? 0 : -0.055 * (1 - riseEased)
+    const riseOffsetY = p >= 1 ? 0 : -0.04 * (1 - riseEased)
 
     this.container.scale.setScalar(scale)
     this.container.position.y = riseOffsetY
+    this.syncWorldBasis()
 
-    const t = clamp01((p - 0.06) / 0.86)
-    const dissolve = Math.pow(t, 0.9)
-    const appearAlpha = smoothstep01(0, 0.25, p)
-    const scanStrength = p >= 0.96 ? 0 : Math.sin(t * Math.PI)
-    const earlyHolo = p < 0.45 ? Math.pow(1 - p / 0.45, 2) * 0.22 : 0
+    const t = clamp01((p - 0.06) / 0.84)
+    const dissolve = 0.5 - 0.5 * Math.cos(t * Math.PI)
+    const appearAlpha = smoothstep01(0, 0.22, p)
+    const scanStrength = p >= 0.91 ? 0 : Math.sin(t * Math.PI)
+    const earlyHolo = p < 0.5 ? Math.sin((p / 0.5) * Math.PI) * 0.22 : 0
+    const pulseT = clamp01((p - 0.84) / 0.14)
+    const arrivalPulse = p >= 0.84 && p < 0.99 ? Math.sin(pulseT * Math.PI) * 0.3 : 0
 
-    this.appearUniforms.uDissolveProgress.value = p >= 0.96 ? 1.0 : dissolve
+    this.appearUniforms.uDissolveProgress.value = p >= 0.91 ? 1.0 : dissolve
     this.appearUniforms.uFadeOpacity.value = clamp01(appearAlpha * visibilityAlpha)
-    this.appearUniforms.uRiseOffsetY.value = riseOffsetY
-    this.appearUniforms.uClipCardPlane.value =
-      p < 0.96 && riseOffsetY < -0.001 ? 1.0 : 0.0
     this.appearUniforms.uScanGlowStrength.value = scanStrength
-    this.appearUniforms.uEarlyHoloMix.value = earlyHolo
+    this.appearUniforms.uEarlyHoloMix.value = p >= 0.99 ? 0 : earlyHolo + arrivalPulse
   }
 
   /**
@@ -440,8 +449,6 @@ if (uScanGlowStrength > 0.001 || uEarlyHoloMix > 0.001) {
 
     this.appearUniforms.uDissolveProgress.value = 1.0
     this.appearUniforms.uFadeOpacity.value = clamp01(visibilityAlpha)
-    this.appearUniforms.uRiseOffsetY.value = 0.0
-    this.appearUniforms.uClipCardPlane.value = 0.0
     this.appearUniforms.uScanGlowStrength.value = 0.0
     this.appearUniforms.uEarlyHoloMix.value = 0.0
 

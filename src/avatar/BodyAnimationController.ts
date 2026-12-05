@@ -3,6 +3,7 @@ import * as THREE from 'three'
 export type BodyAnimationState =
   | 'Idle'
   | 'Appear'
+  | 'Bow'
   | 'Wave'
   | 'Talking'
   | 'Celebrate'
@@ -30,6 +31,26 @@ const BONE_NAME_CANDIDATES: Record<string, readonly string[]> = {
   Humano_R_Forearm: ['Humano_R_Forearm', 'Hrig_RightForeArm'],
   Humano_L_Hand: ['Humano_L_Hand', 'Hrig_LeftHand'],
   Humano_R_Hand: ['Humano_R_Hand', 'Hrig_RightHand'],
+  Humano_L_Thumb1: ['Humano_L_Thumb1', 'Hrig_LeftHandThumb1'],
+  Humano_L_Thumb2: ['Humano_L_Thumb2', 'Hrig_LeftHandThumb2'],
+  Humano_L_Index1: ['Humano_L_Index1', 'Hrig_LeftHandIndex1'],
+  Humano_L_Index2: ['Humano_L_Index2', 'Hrig_LeftHandIndex2'],
+  Humano_L_Mid1: ['Humano_L_Mid1', 'Hrig_LeftHandMiddle1'],
+  Humano_L_Mid2: ['Humano_L_Mid2', 'Hrig_LeftHandMiddle2'],
+  Humano_L_Ring1: ['Humano_L_Ring1', 'Hrig_LeftHandRing1'],
+  Humano_L_Ring2: ['Humano_L_Ring2', 'Hrig_LeftHandRing2'],
+  Humano_L_Pinky1: ['Humano_L_Pinky1', 'Hrig_LeftHandPinky1'],
+  Humano_L_Pinky2: ['Humano_L_Pinky2', 'Hrig_LeftHandPinky2'],
+  Humano_R_Thumb1: ['Humano_R_Thumb1', 'Hrig_RightHandThumb1'],
+  Humano_R_Thumb2: ['Humano_R_Thumb2', 'Hrig_RightHandThumb2'],
+  Humano_R_Index1: ['Humano_R_Index1', 'Hrig_RightHandIndex1'],
+  Humano_R_Index2: ['Humano_R_Index2', 'Hrig_RightHandIndex2'],
+  Humano_R_Mid1: ['Humano_R_Mid1', 'Hrig_RightHandMiddle1'],
+  Humano_R_Mid2: ['Humano_R_Mid2', 'Hrig_RightHandMiddle2'],
+  Humano_R_Ring1: ['Humano_R_Ring1', 'Hrig_RightHandRing1'],
+  Humano_R_Ring2: ['Humano_R_Ring2', 'Hrig_RightHandRing2'],
+  Humano_R_Pinky1: ['Humano_R_Pinky1', 'Hrig_RightHandPinky1'],
+  Humano_R_Pinky2: ['Humano_R_Pinky2', 'Hrig_RightHandPinky2'],
 }
 
 /**
@@ -47,6 +68,7 @@ export class BodyAnimationController {
   private readonly boneRestLocal = new Map<string, THREE.Quaternion>()
   private readonly boneRestWorld = new Map<string, THREE.Quaternion>()
   private readonly resolvedBoneNames = new Map<string, string>()
+  private isTPoseRig = false
   private currentState: BodyAnimationState | null = null
   private paused = false
 
@@ -71,10 +93,12 @@ export class BodyAnimationController {
         this.resolvedBoneNames.set(canonicalName, match)
       }
     }
+    this.isTPoseRig = this.boneRestLocal.has('Hrig_Hips')
 
     const clips: Record<BodyAnimationState, THREE.AnimationClip> = {
       Idle: this.buildIdleClip('Idle', 6.0, 1.0),
       Appear: this.buildAppearClip(),
+      Bow: this.buildBowClip(),
       Wave: this.buildWaveClip(),
       Talking: this.buildTalkingClip(),
       Celebrate: this.buildCelebrateClip(),
@@ -83,7 +107,7 @@ export class BodyAnimationController {
 
     for (const [stateName, clip] of Object.entries(clips) as [BodyAnimationState, THREE.AnimationClip][]) {
       const action = this.mixer.clipAction(clip)
-      if (stateName === 'Appear' || stateName === 'Celebrate') {
+      if (stateName === 'Appear' || stateName === 'Bow' || stateName === 'Celebrate') {
         action.setLoop(THREE.LoopOnce, 1)
         action.clampWhenFinished = true
       } else {
@@ -143,6 +167,7 @@ export class BodyAnimationController {
     this.boneRestLocal.clear()
     this.boneRestWorld.clear()
     this.resolvedBoneNames.clear()
+    this.isTPoseRig = false
     this.currentState = null
   }
 
@@ -165,7 +190,7 @@ export class BodyAnimationController {
       worldAxis.set(d.axis[0], d.axis[1], d.axis[2]).normalize()
       localAxis.copy(worldAxis).applyQuaternion(invWorld).normalize()
       step.setFromAxisAngle(localAxis, d.angle)
-      totalLocalDelta.multiply(step)
+      totalLocalDelta.premultiply(step)
     }
 
     return restLocal.clone().multiply(totalLocalDelta)
@@ -204,6 +229,36 @@ export class BodyAnimationController {
   }
 
   private relaxedArmsBase(): KeyframePose {
+    if (this.isTPoseRig) {
+      return {
+        Humano_L_Upperarm: [{ axis: [0, 0, 1], angle: -1.44 }, { axis: [1, 0, 0], angle: -0.14 }],
+        Humano_R_Upperarm: [{ axis: [0, 0, 1], angle: 1.44 }, { axis: [1, 0, 0], angle: -0.14 }],
+        Humano_L_Forearm: [{ axis: [0, 1, 0], angle: -0.12 }],
+        Humano_R_Forearm: [{ axis: [0, 1, 0], angle: 0.12 }],
+        Humano_L_Hand: [{ axis: [0, 0, 1], angle: -0.06 }],
+        Humano_R_Hand: [{ axis: [0, 0, 1], angle: 0.06 }],
+        Humano_L_Thumb1: [{ axis: [0, 1, 0], angle: 0.18 }, { axis: [0, 0, 1], angle: -0.16 }],
+        Humano_L_Thumb2: [{ axis: [0, 0, 1], angle: -0.14 }],
+        Humano_L_Index1: [{ axis: [0, 0, 1], angle: -0.22 }],
+        Humano_L_Index2: [{ axis: [0, 0, 1], angle: -0.26 }],
+        Humano_L_Mid1: [{ axis: [0, 0, 1], angle: -0.28 }],
+        Humano_L_Mid2: [{ axis: [0, 0, 1], angle: -0.32 }],
+        Humano_L_Ring1: [{ axis: [0, 0, 1], angle: -0.34 }],
+        Humano_L_Ring2: [{ axis: [0, 0, 1], angle: -0.36 }],
+        Humano_L_Pinky1: [{ axis: [0, 0, 1], angle: -0.38 }],
+        Humano_L_Pinky2: [{ axis: [0, 0, 1], angle: -0.38 }],
+        Humano_R_Thumb1: [{ axis: [0, 1, 0], angle: -0.18 }, { axis: [0, 0, 1], angle: 0.16 }],
+        Humano_R_Thumb2: [{ axis: [0, 0, 1], angle: 0.14 }],
+        Humano_R_Index1: [{ axis: [0, 0, 1], angle: 0.22 }],
+        Humano_R_Index2: [{ axis: [0, 0, 1], angle: 0.26 }],
+        Humano_R_Mid1: [{ axis: [0, 0, 1], angle: 0.28 }],
+        Humano_R_Mid2: [{ axis: [0, 0, 1], angle: 0.32 }],
+        Humano_R_Ring1: [{ axis: [0, 0, 1], angle: 0.34 }],
+        Humano_R_Ring2: [{ axis: [0, 0, 1], angle: 0.36 }],
+        Humano_R_Pinky1: [{ axis: [0, 0, 1], angle: 0.38 }],
+        Humano_R_Pinky2: [{ axis: [0, 0, 1], angle: 0.38 }],
+      }
+    }
     return {
       Humano_L_Upperarm: [{ axis: [0, 0, 1], angle: -0.52 }, { axis: [1, 0, 0], angle: 0.06 }],
       Humano_R_Upperarm: [{ axis: [0, 0, 1], angle: 0.52 }, { axis: [1, 0, 0], angle: 0.06 }],
@@ -274,34 +329,83 @@ export class BodyAnimationController {
 
   private buildAppearClip(): THREE.AnimationClip {
     const base = this.relaxedArmsBase()
-    const duration = 1.35
-    const times = [0, 0.45, 0.95, 1.35]
-    const poses: KeyframePose[] = [
-      this.mergePose(base, {
-        Humano_Spine01: [{ axis: [1, 0, 0], angle: 0.025 }],
-        Humano_Spine02: [{ axis: [1, 0, 0], angle: 0.03 }],
-        Humano_NeckTwist01: [{ axis: [1, 0, 0], angle: 0.025 }],
-        Humano_Head: [{ axis: [1, 0, 0], angle: 0.045 }],
-        Humano_L_Clavicle: [{ axis: [0, 0, 1], angle: -0.015 }],
-        Humano_R_Clavicle: [{ axis: [0, 0, 1], angle: 0.015 }],
-      }),
-      this.mergePose(base, {
-        Humano_Spine01: [{ axis: [1, 0, 0], angle: 0.006 }],
-        Humano_Spine02: [{ axis: [1, 0, 0], angle: -0.008 }],
-        Humano_NeckTwist01: [{ axis: [1, 0, 0], angle: 0.006 }],
-        Humano_Head: [{ axis: [1, 0, 0], angle: 0.01 }],
-        Humano_L_Clavicle: [{ axis: [0, 0, 1], angle: 0.012 }],
-        Humano_R_Clavicle: [{ axis: [0, 0, 1], angle: -0.012 }],
-      }),
-      this.mergePose(base, {
-        Humano_Spine01: [{ axis: [1, 0, 0], angle: -0.004 }],
-        Humano_Spine02: [{ axis: [1, 0, 0], angle: -0.004 }],
-        Humano_NeckTwist01: [{ axis: [1, 0, 0], angle: -0.004 }],
-        Humano_Head: [{ axis: [1, 0, 0], angle: -0.006 }],
-      }),
-      base,
-    ]
+    const duration = 1.0
+    const times = [0, 1.0]
+    const poses: KeyframePose[] = [base, base]
     return this.buildClipFromPoses('Appear', duration, times, poses)
+  }
+
+  private buildBowClip(): THREE.AnimationClip {
+    const base = this.relaxedArmsBase()
+    const duration = 2.4
+    const steps = 24
+    const times: number[] = []
+    const poses: KeyframePose[] = []
+
+    const smoothstep = (t: number): number => {
+      const c = Math.max(0, Math.min(1, t))
+      return c * c * (3 - 2 * c)
+    }
+
+    for (let k = 0; k <= steps; k++) {
+      const time = (k / steps) * duration
+      times.push(Number(time.toFixed(4)))
+
+      // 0.00-0.40s: upright start | 0.40-1.15s: bend | 1.15-1.50s: hold | 1.50-2.35s: return
+      let waistFactor = 0
+      let followFactor = 0
+      if (time >= 0.4 && time < 1.15) {
+        waistFactor = smoothstep((time - 0.4) / 0.7)
+        followFactor = smoothstep((time - 0.46) / 0.69)
+      } else if (time >= 1.15 && time < 1.5) {
+        waistFactor = 1
+        followFactor = 1
+      } else if (time >= 1.5 && time < 2.35) {
+        const ret = 1 - smoothstep((time - 1.5) / 0.85)
+        waistFactor = ret
+        followFactor = ret
+      }
+
+      // Spine stays straight & aligned (~46 deg bow + ~10 deg neck/head, feet & hips stationary)
+      const spine1Pitch = 0.5 * waistFactor
+      const spine2Pitch = 0.3 * followFactor
+      const neckPitch = 0.08 * followFactor
+      const headPitch = 0.1 * followFactor
+
+      // Keep hands dead-center along the sides of the thighs (midpoint between forward swing and backward pull)
+      const armCounterPitch = -0.14 - 0.18 * followFactor
+      const elbowBend = 0.12 + 0.34 * followFactor
+      const armInward = 1.44 - 0.04 * followFactor
+
+      poses.push(
+        this.mergePose(base, {
+          Humano_Spine01: [{ axis: [1, 0, 0], angle: spine1Pitch }],
+          Humano_Spine02: [{ axis: [1, 0, 0], angle: spine2Pitch }],
+          Humano_NeckTwist01: [{ axis: [1, 0, 0], angle: neckPitch }],
+          Humano_Head: [{ axis: [1, 0, 0], angle: headPitch }],
+          Humano_L_Clavicle: [{ axis: [0, 0, 1], angle: -0.04 * followFactor }],
+          Humano_R_Clavicle: [{ axis: [0, 0, 1], angle: 0.04 * followFactor }],
+          Humano_L_Upperarm: [
+            { axis: [0, 0, 1], angle: this.isTPoseRig ? -armInward : -0.52 },
+            { axis: [1, 0, 0], angle: armCounterPitch },
+          ],
+          Humano_R_Upperarm: [
+            { axis: [0, 0, 1], angle: this.isTPoseRig ? armInward : 0.52 },
+            { axis: [1, 0, 0], angle: armCounterPitch },
+          ],
+          Humano_L_Forearm: this.isTPoseRig
+            ? [{ axis: [0, 1, 0], angle: -elbowBend }, { axis: [0, 0, 1], angle: -0.1 * followFactor }]
+            : [{ axis: [1, 0, 0], angle: -elbowBend }, { axis: [0, 0, 1], angle: -0.1 * followFactor }],
+          Humano_R_Forearm: this.isTPoseRig
+            ? [{ axis: [0, 1, 0], angle: elbowBend }, { axis: [0, 0, 1], angle: 0.1 * followFactor }]
+            : [{ axis: [1, 0, 0], angle: -elbowBend }, { axis: [0, 0, 1], angle: 0.1 * followFactor }],
+          Humano_L_Hand: [{ axis: [1, 0, 0], angle: -0.06 * followFactor }],
+          Humano_R_Hand: [{ axis: [1, 0, 0], angle: -0.06 * followFactor }],
+        }),
+      )
+    }
+
+    return this.buildClipFromPoses('Bow', duration, times, poses)
   }
 
   private buildWaveClip(): THREE.AnimationClip {

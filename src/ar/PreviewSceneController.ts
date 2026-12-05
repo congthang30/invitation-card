@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { RawTargetPose } from './TargetAnchor'
 
 export interface PreviewControllerCallbacks {
@@ -19,6 +20,7 @@ export interface PreviewControllerCallbacks {
 export class PreviewSceneController {
   private renderer: THREE.WebGLRenderer | null = null
   private camera: THREE.PerspectiveCamera | null = null
+  private controls: OrbitControls | null = null
   private cardMesh: THREE.Mesh | null = null
   private cardTexture: THREE.Texture | null = null
   private rafId = 0
@@ -55,6 +57,17 @@ export class PreviewSceneController {
     camera.position.set(0, 0.92, 2.35)
     camera.lookAt(0, 0.52, 0)
 
+    const controls = new OrbitControls(camera, canvas)
+    controls.target.set(0, 0.55, 0)
+    controls.enableDamping = true
+    controls.dampingFactor = 0.08
+    controls.enablePan = true
+    controls.minDistance = 0.85
+    controls.maxDistance = 4.5
+    controls.minPolarAngle = 0.1
+    controls.maxPolarAngle = Math.PI * 0.49
+    controls.update()
+
     // Render physical card.png on the virtual tabletop target plane
     const texLoader = new THREE.TextureLoader()
     try {
@@ -79,6 +92,7 @@ export class PreviewSceneController {
 
     this.renderer = renderer
     this.camera = camera
+    this.controls = controls
     this.cardMesh = cardMesh
 
     this.resizeHandler = () => {
@@ -109,6 +123,7 @@ export class PreviewSceneController {
       if (!this.paused) {
         callbacks.onFrame(dt)
       }
+      controls.update()
       renderer.render(scene, camera)
     }
     this.rafId = window.requestAnimationFrame(loop)
@@ -127,10 +142,12 @@ export class PreviewSceneController {
       window.removeEventListener('resize', this.resizeHandler)
       this.resizeHandler = null
     }
+    this.controls?.dispose()
     this.cardMesh?.geometry.dispose()
     ;(this.cardMesh?.material as THREE.Material | undefined)?.dispose()
     this.cardTexture?.dispose()
     this.renderer?.dispose()
+    this.controls = null
     this.renderer = null
     this.camera = null
     this.cardMesh = null

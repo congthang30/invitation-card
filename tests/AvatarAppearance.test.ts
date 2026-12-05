@@ -2,22 +2,21 @@ import { describe, it, expect } from 'vitest'
 import { AvatarController } from '../src/avatar/AvatarController'
 
 describe('AvatarController appearance & natural material restoration', () => {
-  it('drives grounded scale, upward rise, bottom-to-top dissolve, and restores pure PBR at completion', () => {
+  it('drives grounded stance, feet-to-head dissolve, Tet golden arrival pulse, and restores pure PBR at completion', () => {
     const avatar = new AvatarController()
 
     // Start of appearance (p = 0)
     avatar.setAppearanceProgress(0, 0, 1)
     let u = avatar.getAppearanceUniforms()
-    expect(u.scale).toBeCloseTo(0.86, 4)
-    expect(u.positionY).toBeCloseTo(-0.055, 4)
+    expect(u.scale).toBeCloseTo(0.9, 4)
+    expect(u.positionY).toBeCloseTo(-0.04, 4)
     expect(u.dissolveProgress).toBe(0)
     expect(u.fadeOpacity).toBe(0)
-    expect(u.clipCardPlane).toBe(1)
     expect(u.scanGlowStrength).toBe(0)
-    expect(u.earlyHoloMix).toBeCloseTo(0.22, 4)
+    expect(u.earlyHoloMix).toBeCloseTo(0, 4)
 
-    // Mid-appearance (p = 0.5): scan active, early holo already gone, rising cleanly
-    avatar.setAppearanceProgress(0.5, 0.7, 1)
+    // Mid-appearance (p = 0.5): feet-to-head dissolve & golden scanline active
+    avatar.setAppearanceProgress(0.5, 1.1, 1)
     u = avatar.getAppearanceUniforms()
     expect(u.scale).toBeGreaterThan(0.95)
     expect(u.scale).toBeLessThan(1.0)
@@ -27,10 +26,15 @@ describe('AvatarController appearance & natural material restoration', () => {
     expect(u.dissolveProgress).toBeLessThan(0.65)
     expect(u.fadeOpacity).toBe(1)
     expect(u.scanGlowStrength).toBeGreaterThan(0.8)
-    expect(u.earlyHoloMix).toBe(0)
+    expect(u.earlyHoloMix).toBeCloseTo(0, 4)
+
+    // Arrival pulse (p = 0.91)
+    avatar.setAppearanceProgress(0.91, 2.0, 1)
+    u = avatar.getAppearanceUniforms()
+    expect(u.earlyHoloMix).toBeGreaterThan(0.2)
 
     // End of appearance (p = 1.0): zero emissive tint, zero clip, pure PBR
-    avatar.setAppearanceProgress(1.0, 1.35, 1)
+    avatar.setAppearanceProgress(1.0, 2.2, 1)
     u = avatar.getAppearanceUniforms()
     expect(u.scale).toBe(1)
     expect(u.positionY).toBe(0)
