@@ -21,8 +21,7 @@ import { ExperienceStateMachine, type ExperienceState } from '../state/Experienc
 import { InvitationUI } from '../ui/InvitationUI'
 
 const APPEARING_DURATION_SEC = 2.2
-const GREETING_DURATION_SEC = 0.05
-const SPEAKING_BOW_DURATION_SEC = 2.35
+const GREETING_DURATION_SEC = 2.4
 const CELEBRATING_DURATION_SEC = 1.1
 const FIREWORKS_TO_CARD_DELAY_SEC = 2.6
 const TABLETOP_MODEL_TILT_X = 0
@@ -375,10 +374,11 @@ export class ARInvitationExperience {
 
       case 'GREETING':
         this.avatarController.restoreNaturalMaterials()
+        this.bodyAnimation.transitionTo('Bow', 0.25)
         break
 
       case 'SPEAKING':
-        this.bodyAnimation.transitionTo('Bow', 0.25)
+        this.bodyAnimation.transitionTo('Talking', 0.35)
         if (!this.audioStartedForRun) {
           this.audioStartedForRun = true
           void this.audioController.playFromStart().catch(() => {
@@ -489,12 +489,6 @@ export class ARInvitationExperience {
           this.stateMachine.transition('SPEAKING')
         }
       } else if (state === 'SPEAKING') {
-        if (
-          stateElapsed >= SPEAKING_BOW_DURATION_SEC &&
-          this.bodyAnimation.getCurrentState() === 'Bow'
-        ) {
-          this.bodyAnimation.transitionTo('Talking', 0.4)
-        }
         this.speakingFallbackTimer += dt
         const expectedDur =
           this.audioController.getDuration() || this.lipSync.getData()?.duration || 43

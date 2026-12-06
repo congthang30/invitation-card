@@ -272,6 +272,7 @@ export class BodyAnimationController {
   }
 
   private buildIdleClip(name: string, duration: number, amp: number): THREE.AnimationClip {
+    const base = this.relaxedArmsBase()
     const steps = 16
     const times: number[] = []
     const poses: KeyframePose[] = []
@@ -289,39 +290,55 @@ export class BodyAnimationController {
       const headTilt = Math.cos(phase + 0.3)
 
       times.push(Number((frac * duration).toFixed(4)))
-      poses.push({
-        Humano_Waist: [
-          { axis: [0, 0, 1], angle: sway * 0.01 * amp },
-          { axis: [0, 1, 0], angle: swayCos * 0.014 * amp },
-        ],
-        Humano_Spine01: [
-          { axis: [1, 0, 0], angle: breath * 0.012 * amp },
-          { axis: [0, 1, 0], angle: sway * 0.008 * amp },
-        ],
-        Humano_Spine02: [{ axis: [1, 0, 0], angle: upperBreath * 0.018 * amp }],
-        Humano_L_Clavicle: [{ axis: [0, 0, 1], angle: clavicleBreath * 0.02 * amp }],
-        Humano_R_Clavicle: [{ axis: [0, 0, 1], angle: -clavicleBreath * 0.02 * amp }],
-        Humano_L_Upperarm: [
-          { axis: [0, 0, 1], angle: -0.52 + clavicleBreath * 0.014 * amp },
-          { axis: [1, 0, 0], angle: 0.06 + breath * 0.01 * amp },
-        ],
-        Humano_R_Upperarm: [
-          { axis: [0, 0, 1], angle: 0.52 - clavicleBreath * 0.014 * amp },
-          { axis: [1, 0, 0], angle: 0.06 + breath * 0.01 * amp },
-        ],
-        Humano_L_Forearm: [{ axis: [1, 0, 0], angle: -0.18 - upperBreath * 0.012 * amp }],
-        Humano_R_Forearm: [{ axis: [1, 0, 0], angle: -0.18 - upperBreath * 0.012 * amp }],
-        Humano_NeckTwist01: [
-          { axis: [0, 1, 0], angle: headYaw * 0.017 * amp },
-          { axis: [1, 0, 0], angle: headPitch * 0.008 * amp },
-          { axis: [0, 0, 1], angle: headTilt * 0.007 * amp },
-        ],
-        Humano_Head: [
-          { axis: [0, 1, 0], angle: headYaw * 0.025 * amp },
-          { axis: [1, 0, 0], angle: headPitch * 0.012 * amp },
-          { axis: [0, 0, 1], angle: headTilt * 0.011 * amp },
-        ],
-      })
+      poses.push(
+        this.mergePose(base, {
+          Humano_Waist: [
+            { axis: [0, 0, 1], angle: sway * 0.01 * amp },
+            { axis: [0, 1, 0], angle: swayCos * 0.014 * amp },
+          ],
+          Humano_Spine01: [
+            { axis: [1, 0, 0], angle: breath * 0.012 * amp },
+            { axis: [0, 1, 0], angle: sway * 0.008 * amp },
+          ],
+          Humano_Spine02: [{ axis: [1, 0, 0], angle: upperBreath * 0.018 * amp }],
+          Humano_L_Clavicle: [{ axis: [0, 0, 1], angle: clavicleBreath * 0.02 * amp }],
+          Humano_R_Clavicle: [{ axis: [0, 0, 1], angle: -clavicleBreath * 0.02 * amp }],
+          Humano_L_Upperarm: this.isTPoseRig
+            ? [
+                { axis: [0, 0, 1], angle: -1.44 + clavicleBreath * 0.012 * amp },
+                { axis: [1, 0, 0], angle: -0.14 - breath * 0.01 * amp },
+              ]
+            : [
+                { axis: [0, 0, 1], angle: -0.52 + clavicleBreath * 0.014 * amp },
+                { axis: [1, 0, 0], angle: 0.06 + breath * 0.01 * amp },
+              ],
+          Humano_R_Upperarm: this.isTPoseRig
+            ? [
+                { axis: [0, 0, 1], angle: 1.44 - clavicleBreath * 0.012 * amp },
+                { axis: [1, 0, 0], angle: -0.14 - breath * 0.01 * amp },
+              ]
+            : [
+                { axis: [0, 0, 1], angle: 0.52 - clavicleBreath * 0.014 * amp },
+                { axis: [1, 0, 0], angle: 0.06 + breath * 0.01 * amp },
+              ],
+          Humano_L_Forearm: this.isTPoseRig
+            ? [{ axis: [0, 1, 0], angle: -0.12 - upperBreath * 0.012 * amp }]
+            : [{ axis: [1, 0, 0], angle: -0.18 - upperBreath * 0.012 * amp }],
+          Humano_R_Forearm: this.isTPoseRig
+            ? [{ axis: [0, 1, 0], angle: 0.12 + upperBreath * 0.012 * amp }]
+            : [{ axis: [1, 0, 0], angle: -0.18 - upperBreath * 0.012 * amp }],
+          Humano_NeckTwist01: [
+            { axis: [0, 1, 0], angle: headYaw * 0.017 * amp },
+            { axis: [1, 0, 0], angle: headPitch * 0.008 * amp },
+            { axis: [0, 0, 1], angle: headTilt * 0.007 * amp },
+          ],
+          Humano_Head: [
+            { axis: [0, 1, 0], angle: headYaw * 0.025 * amp },
+            { axis: [1, 0, 0], angle: headPitch * 0.012 * amp },
+            { axis: [0, 0, 1], angle: headTilt * 0.011 * amp },
+          ],
+        }),
+      )
     }
 
     return this.buildClipFromPoses(name, duration, times, poses)
@@ -415,8 +432,12 @@ export class BodyAnimationController {
     const raisedRightArm: KeyframePose = {
       Humano_R_Clavicle: [{ axis: [0, 0, 1], angle: -0.15 }],
       Humano_R_Upperarm: [{ axis: [0, 0, 1], angle: -0.95 }, { axis: [1, 0, 0], angle: -0.35 }],
-      Humano_L_Upperarm: [{ axis: [0, 0, 1], angle: -0.52 }, { axis: [1, 0, 0], angle: 0.05 }],
-      Humano_L_Forearm: [{ axis: [1, 0, 0], angle: -0.2 }],
+      Humano_L_Upperarm: this.isTPoseRig
+        ? [{ axis: [0, 0, 1], angle: -1.42 }, { axis: [1, 0, 0], angle: -0.12 }]
+        : [{ axis: [0, 0, 1], angle: -0.52 }, { axis: [1, 0, 0], angle: 0.05 }],
+      Humano_L_Forearm: this.isTPoseRig
+        ? [{ axis: [0, 1, 0], angle: -0.14 }]
+        : [{ axis: [1, 0, 0], angle: -0.2 }],
       Humano_Spine02: [{ axis: [0, 0, 1], angle: 0.04 }],
     }
     const poses: KeyframePose[] = [
@@ -452,6 +473,103 @@ export class BodyAnimationController {
   }
 
   private buildTalkingClip(): THREE.AnimationClip {
+    const base = this.relaxedArmsBase()
+    if (this.isTPoseRig) {
+      const duration = 6.4
+      const steps = 64
+      const times: number[] = []
+      const poses: KeyframePose[] = []
+
+      for (let k = 0; k <= steps; k++) {
+        const frac = k / steps
+        const phase = (k % steps) * ((Math.PI * 2) / steps)
+
+        // Formal, respectful hands-clasped-below-navel posture:
+        // upper arms vertical along torso, ~90deg elbow bend, forearms angled inward & slightly down,
+        // wrists straight & close at center front, right hand resting gently over left hand.
+        const sway = Math.sin(phase)
+        const breath = Math.sin(phase * 2)
+        const gentlePulse = Math.sin(phase + 0.4)
+
+        const leftUpperZ = -1.16 + 0.008 * breath
+        const rightUpperZ = 1.16 - 0.008 * breath
+        const leftUpperPitch = -0.008 - 0.008 * gentlePulse
+        const rightUpperPitch = -0.068 - 0.008 * gentlePulse
+        const leftUpperYaw = -0.68 + 0.008 * sway
+        const rightUpperYaw = 0.62 + 0.008 * sway
+
+        const leftElbowBend = 1.06 + 0.015 * breath
+        const rightElbowBend = 1.09 + 0.015 * breath
+
+        times.push(Number((frac * duration).toFixed(4)))
+        poses.push(
+          this.mergePose(base, {
+            Humano_Waist: [{ axis: [0, 1, 0], angle: sway * 0.012 }],
+            Humano_Spine01: [
+              { axis: [0, 1, 0], angle: sway * 0.02 },
+              { axis: [1, 0, 0], angle: breath * 0.009 },
+            ],
+            Humano_Spine02: [{ axis: [1, 0, 0], angle: -0.01 + breath * 0.012 }],
+            Humano_L_Clavicle: [{ axis: [0, 0, 1], angle: 0.01 * breath }],
+            Humano_R_Clavicle: [{ axis: [0, 0, 1], angle: -0.01 * breath }],
+            Humano_L_Upperarm: [
+              { axis: [0, 0, 1], angle: leftUpperZ },
+              { axis: [1, 0, 0], angle: leftUpperPitch },
+              { axis: [0, 1, 0], angle: leftUpperYaw },
+            ],
+            Humano_R_Upperarm: [
+              { axis: [0, 0, 1], angle: rightUpperZ },
+              { axis: [1, 0, 0], angle: rightUpperPitch },
+              { axis: [0, 1, 0], angle: rightUpperYaw },
+            ],
+            Humano_L_Forearm: [
+              { axis: [0, 1, 0], angle: -leftElbowBend },
+              { axis: [1, 0, 0], angle: 0.28 + 0.012 * gentlePulse },
+            ],
+            Humano_R_Forearm: [
+              { axis: [0, 1, 0], angle: rightElbowBend },
+              { axis: [1, 0, 0], angle: 0.36 - 0.012 * gentlePulse },
+            ],
+            // Wrists straight & aligned with forearms
+            Humano_L_Hand: [{ axis: [0, 0, 1], angle: -0.03 }],
+            Humano_R_Hand: [{ axis: [0, 0, 1], angle: 0.03 }],
+            // All ten fingers pressed gently together, softly curved & relaxed; thumbs resting forward/inward
+            Humano_L_Thumb1: [{ axis: [0, 1, 0], angle: 0.22 }, { axis: [0, 0, 1], angle: -0.06 }],
+            Humano_L_Thumb2: [{ axis: [0, 0, 1], angle: -0.06 }],
+            Humano_L_Index1: [{ axis: [0, 0, 1], angle: -0.18 }, { axis: [0, 1, 0], angle: 0.06 }],
+            Humano_L_Index2: [{ axis: [0, 0, 1], angle: -0.22 }],
+            Humano_L_Mid1: [{ axis: [0, 0, 1], angle: -0.2 }],
+            Humano_L_Mid2: [{ axis: [0, 0, 1], angle: -0.24 }],
+            Humano_L_Ring1: [{ axis: [0, 0, 1], angle: -0.22 }, { axis: [0, 1, 0], angle: -0.05 }],
+            Humano_L_Ring2: [{ axis: [0, 0, 1], angle: -0.24 }],
+            Humano_L_Pinky1: [{ axis: [0, 0, 1], angle: -0.24 }, { axis: [0, 1, 0], angle: -0.1 }],
+            Humano_L_Pinky2: [{ axis: [0, 0, 1], angle: -0.24 }],
+            Humano_R_Thumb1: [{ axis: [0, 1, 0], angle: -0.22 }, { axis: [0, 0, 1], angle: 0.06 }],
+            Humano_R_Thumb2: [{ axis: [0, 0, 1], angle: 0.06 }],
+            Humano_R_Index1: [{ axis: [0, 0, 1], angle: 0.22 }, { axis: [0, 1, 0], angle: -0.06 }],
+            Humano_R_Index2: [{ axis: [0, 0, 1], angle: 0.26 }],
+            Humano_R_Mid1: [{ axis: [0, 0, 1], angle: 0.24 }],
+            Humano_R_Mid2: [{ axis: [0, 0, 1], angle: 0.28 }],
+            Humano_R_Ring1: [{ axis: [0, 0, 1], angle: 0.26 }, { axis: [0, 1, 0], angle: 0.05 }],
+            Humano_R_Ring2: [{ axis: [0, 0, 1], angle: 0.28 }],
+            Humano_R_Pinky1: [{ axis: [0, 0, 1], angle: 0.28 }, { axis: [0, 1, 0], angle: 0.1 }],
+            Humano_R_Pinky2: [{ axis: [0, 0, 1], angle: 0.28 }],
+            Humano_NeckTwist01: [
+              { axis: [0, 1, 0], angle: Math.sin(phase + 0.35) * 0.025 },
+              { axis: [1, 0, 0], angle: Math.sin(phase * 2 + 0.2) * 0.015 },
+            ],
+            Humano_Head: [
+              { axis: [0, 1, 0], angle: Math.sin(phase + 0.5) * 0.045 },
+              { axis: [1, 0, 0], angle: Math.sin(phase * 2 + 0.3) * 0.025 },
+              { axis: [0, 0, 1], angle: Math.cos(phase + 0.2) * 0.02 },
+            ],
+          }),
+        )
+      }
+
+      return this.buildClipFromPoses('Talking', duration, times, poses)
+    }
+
     const duration = 5.6
     const times = [0, 0.9, 1.8, 2.8, 3.8, 4.7, 5.6]
     const poses: KeyframePose[] = [
