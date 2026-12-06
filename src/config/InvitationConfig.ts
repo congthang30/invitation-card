@@ -29,7 +29,7 @@ export interface InvitationConfig {
 
 export const DEFAULT_INVITATION_ASSETS: InvitationAssetPaths = {
   avatarModel: '/assets/models/avatar.glb',
-  audioMp3: '/assets/audio/invitation.mp3',
+  audioMp3: '/assets/audio/audio.mp3',
   lipSyncJson: '/assets/animations/invitation-lipsync.json',
   imageTargetJson: '/assets/image-targets/hololab-card/hololab-card.json',
   cardPreviewImage: '/assets/image-targets/hololab-card/hololab-card_original.png',

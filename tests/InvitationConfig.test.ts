@@ -5,18 +5,19 @@ import {
 } from '../src/config/InvitationConfig'
 
 describe('InvitationConfig', () => {
-  it('contains official HOLOLAB card.png event metadata and builds complete Vietnamese speech text', () => {
+  it('uses audio.mp3 and builds complete Vietnamese Year-End 2026 & New Year 2027 speech text', () => {
     expect(DEFAULT_INVITATION_CONFIG.brand).toBe('HOLOLAB')
-    expect(DEFAULT_INVITATION_CONFIG.date).toBe('20/12/2026')
-    expect(DEFAULT_INVITATION_CONFIG.time).toBe('18:30')
-    expect(DEFAULT_INVITATION_CONFIG.location).toBe('HoloLab Experience Center')
+    expect(DEFAULT_INVITATION_CONFIG.assets.audioMp3).toBe('/assets/audio/audio.mp3')
+    expect(DEFAULT_INVITATION_CONFIG.date).toBe('20/01/2027')
+    expect(DEFAULT_INVITATION_CONFIG.time).toBe('19:00')
+    expect(DEFAULT_INVITATION_CONFIG.location).toBe('Khách sạn Park Hyatt Saigon')
 
     const speech = buildInvitationSpeechText(DEFAULT_INVITATION_CONFIG)
-    expect(speech).toContain('HOLOLAB')
-    expect(speech).toContain('18 giờ 30')
-    expect(speech).toContain('20 tháng 12 năm 2026')
-    expect(speech).toContain('HoloLab Experience Center')
-    expect(speech).toContain('123 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh')
+    expect(speech).toContain('Tiệc Tất Niên 2026 và Mừng Năm Mới 2027')
+    expect(speech).toContain('19 giờ')
+    expect(speech).toContain('20 tháng 1 năm 2027')
+    expect(speech).toContain('Khách sạn Park Hyatt Saigon')
+    expect(speech).toContain('số 2 Công trường Lam Sơn, phường Bến Nghé, Thành phố Hồ Chí Minh')
     expect(speech).not.toContain('{')
   })
 })

@@ -51,9 +51,9 @@ function verifyGlb() {
 }
 
 function verifyAudio() {
-  const mp3Path = path.join(ROOT, 'assets/audio/invitation.mp3')
+  const mp3Path = path.join(ROOT, 'assets/audio/audio.mp3')
   const wavPath = path.join(ROOT, 'assets/audio/invitation.wav')
-  assert(fs.existsSync(mp3Path), 'Missing assets/audio/invitation.mp3')
+  assert(fs.existsSync(mp3Path), 'Missing assets/audio/audio.mp3')
   assert(fs.existsSync(wavPath), 'Missing assets/audio/invitation.wav')
   assert(fs.statSync(mp3Path).size > 10000, 'MP3 file unexpectedly small')
 
