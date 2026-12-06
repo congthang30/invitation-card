@@ -19,6 +19,12 @@ type KeyframePose = Record<string, BonePoseDelta[]>
 
 const BONE_NAME_CANDIDATES: Record<string, readonly string[]> = {
   Humano_Waist: ['Humano_Waist', 'Hrig_Hips'],
+  Humano_L_Thigh: ['Humano_L_Thigh', 'Hrig_LeftUpLeg'],
+  Humano_R_Thigh: ['Humano_R_Thigh', 'Hrig_RightUpLeg'],
+  Humano_L_Calf: ['Humano_L_Calf', 'Hrig_LeftLeg'],
+  Humano_R_Calf: ['Humano_R_Calf', 'Hrig_RightLeg'],
+  Humano_L_Foot: ['Humano_L_Foot', 'Hrig_LeftFoot'],
+  Humano_R_Foot: ['Humano_R_Foot', 'Hrig_RightFoot'],
   Humano_Spine01: ['Humano_Spine01', 'Hrig_Spine'],
   Humano_Spine02: ['Humano_Spine02', 'Hrig_Spine2', 'Hrig_Spine1'],
   Humano_NeckTwist01: ['Humano_NeckTwist01', 'Hrig_Neck'],
@@ -709,6 +715,25 @@ export class BodyAnimationController {
   }
 
   private buildCelebrateClip(): THREE.AnimationClip {
-    return this.buildBowClip('Celebrate', true)
+    const base = this.relaxedArmsBase()
+    const duration = 1.3
+    const steps = 16
+    const times: number[] = []
+    const poses: KeyframePose[] = []
+
+    for (let k = 0; k <= steps; k++) {
+      const frac = k / steps
+      times.push(Number((frac * duration).toFixed(4)))
+      const gentleNod = Math.sin(frac * Math.PI) * 0.025
+      poses.push(
+        this.mergePose(base, {
+          ...(this.isTPoseRig ? this.claspedHandsPose(0, 0) : {}),
+          Humano_Spine02: [{ axis: [1, 0, 0], angle: gentleNod * 0.5 }],
+          Humano_Head: [{ axis: [1, 0, 0], angle: gentleNod }],
+        }),
+      )
+    }
+
+    return this.buildClipFromPoses('Celebrate', duration, times, poses)
   }
 }

@@ -9,6 +9,7 @@ export interface InvitationUICallbacks {
   onStartAR: () => void
   onStartPreview: () => void
   onReplay: () => void
+  onSkipToOutro: () => void
   onToggleMute: () => void
   onQualityChange: (preset: QualityPreset) => void
   onOrientationToggle: () => void
@@ -31,6 +32,7 @@ export class InvitationUI {
   private trackingLostOverlay!: HTMLElement
   private replayDock!: HTMLElement
   private replayBtn!: HTMLButtonElement
+  private skipToOutroBtn!: HTMLButtonElement
   private muteBtn!: HTMLButtonElement
   private qualityBtn!: HTMLButtonElement
   private orientationBtn!: HTMLButtonElement
@@ -65,6 +67,7 @@ export class InvitationUI {
             <span class="holo-state-pill" data-role="state-pill">LOADING</span>
           </div>
           <div class="holo-controls">
+            <button type="button" class="holo-icon-btn" data-role="skip-to-outro-btn" title="Tua đến đoạn kết (bước lên & biến mất)" hidden>⏭ Tua cuối</button>
             <button type="button" class="holo-icon-btn" data-role="orientation-btn" title="Chuyển chế độ đặt thiệp">Vuông góc</button>
             <button type="button" class="holo-icon-btn" data-role="quality-btn" title="Chất lượng đồ họa">Med</button>
             <button type="button" class="holo-icon-btn" data-role="mute-btn" aria-label="Bật tắt âm thanh">🔊</button>
@@ -146,6 +149,7 @@ export class InvitationUI {
     this.trackingLostOverlay = this.q('[data-role="lost-overlay"]')
     this.replayDock = this.q('[data-role="replay-dock"]')
     this.replayBtn = this.q('[data-role="replay-btn"]') as HTMLButtonElement
+    this.skipToOutroBtn = this.q('[data-role="skip-to-outro-btn"]') as HTMLButtonElement
     this.muteBtn = this.q('[data-role="mute-btn"]') as HTMLButtonElement
     this.qualityBtn = this.q('[data-role="quality-btn"]') as HTMLButtonElement
     this.orientationBtn = this.q('[data-role="orientation-btn"]') as HTMLButtonElement
@@ -165,6 +169,7 @@ export class InvitationUI {
     this.startArBtn.addEventListener('click', () => this.callbacks.onStartAR())
     this.startPreviewBtn.addEventListener('click', () => this.callbacks.onStartPreview())
     this.replayBtn.addEventListener('click', () => this.callbacks.onReplay())
+    this.skipToOutroBtn.addEventListener('click', () => this.callbacks.onSkipToOutro())
     this.muteBtn.addEventListener('click', () => this.callbacks.onToggleMute())
     this.orientationBtn.addEventListener('click', () => this.callbacks.onOrientationToggle())
     this.qualityBtn.addEventListener('click', () => {
@@ -207,6 +212,8 @@ export class InvitationUI {
     this.trackingLostOverlay.hidden = state !== 'TRACKING_LOST'
     this.replayDock.hidden =
       state !== 'INVITATION_DISPLAY' && state !== 'COMPLETED'
+    this.skipToOutroBtn.hidden =
+      state !== 'APPEARING' && state !== 'GREETING' && state !== 'SPEAKING'
 
     if (state === 'ERROR' && errorMessage) {
       this.errorBanner.hidden = false

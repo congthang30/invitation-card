@@ -125,7 +125,7 @@ export class HologramEffect {
     this.contactShadowMesh.visible = false
     this.group.add(this.contactShadowMesh)
 
-    // 2. Crimson & Metallic Gold Tet Portal with counter-rotating rings, lotus/mai accents, and ripple
+    // 2. Sci-Fi Cyber Cyan Tech Portal with segmented HUD arcs, radar ticks, and data nodes
     const portalGeo = new THREE.PlaneGeometry(1.42, 1.42)
     portalGeo.rotateX(-Math.PI / 2)
     const portalMat = new THREE.ShaderMaterial({
@@ -157,54 +157,70 @@ export class HologramEffect {
           float angle = atan(vPos.z, vPos.x);
           float openR = max(0.06, uPortalOpen);
 
-          // Rich crimson translucent base so metallic gold pops on light & dark cards
-          float baseDisc = smoothstep(0.46 * openR, 0.26 * openR, r) * 0.48;
-          float innerVortex = smoothstep(0.28 * openR, 0.0, r) * 0.24;
+          // Deep cyber-navy translucent base with subtle concentric scan rings
+          float baseDisc = smoothstep(0.46 * openR, 0.24 * openR, r) * 0.46;
+          float innerCore = smoothstep(0.26 * openR, 0.0, r) * 0.28;
+          float concentricGrid = smoothstep(0.88, 0.98, cos(r * 95.0 - uTime * 2.2))
+            * smoothstep(0.32 * openR, 0.06 * openR, r) * 0.14;
 
-          // Crisp outer metallic gold double-hairline (rotates clockwise)
+          // Outer segmented HUD arc (rotates clockwise)
+          float outerAng = angle - uTime * 0.85;
           float outerR = 0.44 * openR;
-          float outerLine = exp(-pow((r - outerR) / 0.0055, 2.0));
-          float outerRim = exp(-pow((r - 0.418 * openR) / 0.0035, 2.0)) * 0.65;
-          float outerArc = 0.78 + 0.22 * sin(angle * 4.0 - uTime * 0.9);
-          float outerGold = (outerLine + outerRim) * outerArc;
+          float outerLine = exp(-pow((r - outerR) / 0.005, 2.0));
+          float outerSegMask = smoothstep(-0.35, -0.15, sin(outerAng * 3.0));
+          float outerSubRim = exp(-pow((r - 0.415 * openR) / 0.003, 2.0)) * 0.55;
+          float outerTech = outerLine * (0.35 + 0.65 * outerSegMask) + outerSubRim;
 
-          // Inner sacred gold ring (rotates counter-clockwise)
-          float innerR = 0.295 * openR;
-          float innerLine = exp(-pow((r - innerR) / 0.0045, 2.0));
-          float innerArc = 0.75 + 0.25 * cos(angle * 8.0 + uTime * 1.4);
-          float innerGold = innerLine * innerArc;
+          // Counter-rotating radar degree ticks (36 fine ticks + 12 major notches)
+          float tickAng = angle + uTime * 0.42;
+          float tickBand = smoothstep(0.335 * openR, 0.348 * openR, r)
+            * smoothstep(0.402 * openR, 0.388 * openR, r);
+          float majorBand = smoothstep(0.325 * openR, 0.340 * openR, r)
+            * smoothstep(0.408 * openR, 0.392 * openR, r);
+          float fineTicks = smoothstep(0.90, 0.98, cos(tickAng * 36.0)) * tickBand * 0.48;
+          float majorTicks = smoothstep(0.95, 0.995, cos(tickAng * 12.0)) * majorBand * 0.85;
 
-          // Delicate 8-petal lotus / Hoa Mai filigree between inner & outer rings
-          float mandalaAng = angle + uTime * 0.35;
-          float petalR = 0.355 * openR + 0.032 * openR * abs(cos(mandalaAng * 4.0));
-          float mandalaLine = exp(-pow((r - petalR) / 0.004, 2.0)) * uCloudGlow * 0.85;
-          float radialTicks = smoothstep(0.92, 0.99, cos(mandalaAng * 16.0))
-            * smoothstep(0.30 * openR, 0.32 * openR, r)
-            * smoothstep(0.41 * openR, 0.39 * openR, r)
-            * uCloudGlow * 0.55;
+          // Middle telemetry ring with 6 rotating data nodes
+          float midR = 0.305 * openR;
+          float midAng = angle - uTime * 0.6;
+          float midArcMask = smoothstep(-0.55, -0.35, cos(midAng * 6.0));
+          float midLine = exp(-pow((r - midR) / 0.0038, 2.0)) * (0.25 + 0.75 * midArcMask) * uCloudGlow;
+          float nodePulse = smoothstep(0.96, 0.996, cos(midAng * 6.0))
+            * exp(-pow((r - midR) / 0.011, 2.0)) * uCloudGlow * 1.1;
 
-          // Palette: royal crimson, antique gold, bright highlight gold
-          vec3 deepCrimson = vec3(0.42, 0.03, 0.06);
-          vec3 royalCrimson = vec3(0.68, 0.08, 0.12);
-          vec3 antiqueGold = vec3(0.88, 0.62, 0.16);
-          vec3 brightGold = vec3(1.0, 0.86, 0.42);
+          // Inner precision ring (fast counter-clockwise)
+          float innerAng = angle + uTime * 1.5;
+          float innerR = 0.232 * openR;
+          float innerLine = exp(-pow((r - innerR) / 0.0042, 2.0));
+          float innerSeg = 0.45 + 0.55 * smoothstep(-0.1, 0.15, sin(innerAng * 4.0));
+          float innerTech = innerLine * innerSeg;
 
-          vec3 baseCol = mix(deepCrimson, royalCrimson, innerVortex * 2.0);
-          float goldMask = clamp(outerGold + innerGold + mandalaLine + radialTicks, 0.0, 1.0);
-          vec3 goldCol = mix(antiqueGold, brightGold, clamp(outerLine + innerLine, 0.0, 1.0));
+          // Sci-fi palette: deep cyber navy, electric cyan, bright ice-cyan
+          vec3 deepNavy = vec3(0.02, 0.07, 0.16);
+          vec3 cyberBlue = vec3(0.05, 0.24, 0.46);
+          vec3 electricCyan = vec3(0.06, 0.76, 0.98);
+          vec3 iceCyan = vec3(0.62, 0.96, 1.0);
 
-          // Spring celebration expanding golden ripple
+          vec3 baseCol = mix(deepNavy, cyberBlue, innerCore * 2.0);
+          float techMask = clamp(
+            outerTech + fineTicks + majorTicks + midLine + nodePulse + innerTech + concentricGrid,
+            0.0,
+            1.0
+          );
+          vec3 techCol = mix(electricCyan, iceCyan, clamp(outerLine + innerLine + nodePulse, 0.0, 1.0));
+
+          // Expanding cyber shockwave ripple
           float rippleDist = abs(r - uRippleRadius);
-          float ripple = exp(-pow(rippleDist / 0.009, 2.0)) * uRippleOpacity;
+          float ripple = exp(-pow(rippleDist / 0.0085, 2.0)) * uRippleOpacity;
 
-          // Subtle warm golden foot anchor glow
+          // Soft cyan foot anchor glow
           float footGlow = smoothstep(0.28, 0.0, r);
           footGlow = footGlow * footGlow * uFootGlowOpacity;
 
-          vec3 finalCol = mix(baseCol, goldCol, goldMask);
-          finalCol = mix(finalCol, brightGold, clamp(ripple + footGlow * 0.8, 0.0, 1.0));
+          vec3 finalCol = mix(baseCol, techCol, techMask);
+          finalCol = mix(finalCol, iceCyan, clamp(ripple + footGlow * 0.85, 0.0, 1.0));
 
-          float portalAlpha = clamp(baseDisc + goldMask * 0.92, 0.0, 0.95) * uPortalOpacity;
+          float portalAlpha = clamp(baseDisc + techMask * 0.92, 0.0, 0.95) * uPortalOpacity;
           float totalAlpha = clamp(portalAlpha + ripple * 0.85 + footGlow * 0.75, 0.0, 0.96);
           if (totalAlpha < 0.004) discard;
           gl_FragColor = vec4(finalCol, totalAlpha);
@@ -216,7 +232,7 @@ export class HologramEffect {
     this.portalMesh.visible = false
     this.group.add(this.portalMesh)
 
-    // 3. Subtle vertical golden light beams rising from the portal
+    // 3. Subtle vertical cyber-cyan light beams rising from the portal
     const beamGeo = new THREE.CylinderGeometry(0.28, 0.36, 1.35, 28, 1, true)
     beamGeo.translate(0, 0.675, 0)
     const beamMat = new THREE.ShaderMaterial({
@@ -249,7 +265,7 @@ export class HologramEffect {
           float streaks = 0.55 + 0.45 * sin(vUv.x * 6.28318 * 8.0 + uTime * 1.4);
           float rim = pow(abs(dot(normalize(vNormal), normalize(vViewDir))), 0.85);
           float alpha = verticalFade * streaks * rim * 0.24 * uOpacity;
-          vec3 col = mix(vec3(0.95, 0.65, 0.18), vec3(1.0, 0.90, 0.52), 1.0 - vUv.y);
+          vec3 col = mix(vec3(0.06, 0.65, 0.98), vec3(0.58, 0.96, 1.0), 1.0 - vUv.y);
           gl_FragColor = vec4(col * alpha, alpha);
         }
       `,
@@ -258,7 +274,7 @@ export class HologramEffect {
     this.beamMesh.visible = false
     this.group.add(this.beamMesh)
 
-    // 4. Delicate champagne-gold hairline scan ribbon synchronized with dissolve frontier
+    // 4. Crisp cyber-cyan hairline scan ribbon synchronized with dissolve frontier
     const scanGeo = new THREE.PlaneGeometry(0.86, 0.86)
     scanGeo.rotateX(-Math.PI / 2)
     const scanMat = new THREE.ShaderMaterial({
@@ -285,9 +301,9 @@ export class HologramEffect {
           float shimmer = 0.72 + 0.28 * sin(ang * 10.0 - uTime * 5.2);
           float core = exp(-pow((r - 0.27) / 0.0065, 2.0));
           float halo = exp(-pow((r - 0.27) / 0.024, 2.0)) * 0.22;
-          vec3 goldHot = vec3(1.0, 0.90, 0.55);
-          vec3 warmAmber = vec3(0.95, 0.65, 0.22);
-          vec3 col = mix(warmAmber, goldHot, core);
+          vec3 iceHot = vec3(0.65, 0.97, 1.0);
+          vec3 electricCyan = vec3(0.06, 0.70, 0.98);
+          vec3 col = mix(electricCyan, iceHot, core);
           float alpha = clamp((core * 0.78 + halo) * shimmer * uOpacity * 0.68, 0.0, 1.0);
           gl_FragColor = vec4(col * alpha, alpha);
         }
@@ -345,11 +361,11 @@ export class HologramEffect {
       `,
     })
 
-    // 6. GPU-animated floating golden Hoa Mai (apricot blossom) petals
+    // 6. GPU-animated additive glowing cyber-cyan holographic light sparks
     this.petalMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      blending: THREE.NormalBlending,
+      blending: THREE.AdditiveBlending,
       uniforms: this.petalUniforms,
       vertexShader: `
         attribute float aSeed;
@@ -363,7 +379,7 @@ export class HologramEffect {
         void main() {
           float t = clamp(uCelebrateTime * aSpeed * 0.45, 0.0, 1.0);
           vec3 p = position;
-          // Rise gently from portal & drift outward in a warm spring breeze
+          // Rise gently from portal & drift in a holographic vortex
           p.y = 0.08 + t * (uHeight * 0.88);
           float drift = uTime * 1.1 + aSeed * 6.28318;
           p.x += cos(drift) * (0.06 + 0.16 * t);
@@ -371,7 +387,7 @@ export class HologramEffect {
           vAngle = uTime * (1.2 + aSpeed) + aSeed * 6.28318;
           vAlpha = smoothstep(0.0, 0.16, t) * smoothstep(1.0, 0.62, t);
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
-          gl_PointSize = clamp(aSize * (220.0 / max(0.35, -mv.z)), 5.0, 16.0);
+          gl_PointSize = clamp(aSize * (150.0 / max(0.35, -mv.z)), 3.0, 8.5);
           gl_Position = projectionMatrix * mv;
         }
       `,
@@ -386,20 +402,20 @@ export class HologramEffect {
           float s = sin(vAngle);
           vec2 p = vec2(c * uv.x - s * uv.y, s * uv.x + c * uv.y);
 
-          float r = length(p);
-          float ang = atan(p.y, p.x);
-          // 5-petal Hoa Mai (golden apricot blossom) SDF
-          float petalShape = 0.24 + 0.16 * cos(5.0 * ang);
-          float flower = 1.0 - smoothstep(petalShape - 0.05, petalShape + 0.04, r);
-          if (flower <= 0.02) discard;
+          float r2 = dot(p, p);
+          if (r2 > 0.25) discard;
+          // Soft luminous core + subtle 4-point holographic glint
+          float glow = exp(-r2 * 22.0);
+          float glint = (exp(-abs(p.x) * 28.0) * exp(-abs(p.y) * 8.0)
+            + exp(-abs(p.y) * 28.0) * exp(-abs(p.x) * 8.0)) * 0.45;
+          float intensity = clamp(glow + glint, 0.0, 1.0);
 
-          float center = 1.0 - smoothstep(0.04, 0.11, r);
-          vec3 petalGold = mix(vec3(0.98, 0.72, 0.12), vec3(1.0, 0.90, 0.34), smoothstep(0.08, 0.35, r));
-          vec3 stamenAmber = vec3(0.85, 0.28, 0.08);
-          vec3 col = mix(petalGold, stamenAmber, center * 0.8);
+          vec3 electricCyan = vec3(0.10, 0.78, 1.0);
+          vec3 iceCyan = vec3(0.75, 0.98, 1.0);
+          vec3 col = mix(electricCyan, iceCyan, glow);
 
-          float alpha = flower * vAlpha * uOpacity;
-          gl_FragColor = vec4(col, alpha);
+          float alpha = intensity * vAlpha * uOpacity * 0.9;
+          gl_FragColor = vec4(col * alpha, alpha);
         }
       `,
     })
@@ -435,9 +451,9 @@ export class HologramEffect {
     const size = new Float32Array(count)
     const color = new Float32Array(count * 3)
 
-    const pureGold = [1.0, 0.86, 0.36]
-    const warmAmber = [1.0, 0.68, 0.2]
-    const crimsonSpark = [0.95, 0.32, 0.22]
+    const pureGold = [0.62, 0.97, 1.0]
+    const warmAmber = [0.1, 0.78, 1.0]
+    const crimsonSpark = [0.22, 0.55, 1.0]
 
     for (let i = 0; i < count; i++) {
       const ang = Math.random() * Math.PI * 2

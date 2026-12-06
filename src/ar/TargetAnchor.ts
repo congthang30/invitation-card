@@ -8,6 +8,8 @@ export interface RawTargetPose {
   scale: number
 }
 
+const MAX_UPRIGHT_COMPENSATION_RAD = Math.PI / 4 // 45 deg max card-tilt compensation
+
 /**
  * Separates raw 8th Wall tracking pose (`root`) from local AR content alignment (`contentRoot`).
  * Supports exact 1:1 pose snapping (`applyRawPose`) on lock/recovery and adaptive
@@ -19,7 +21,16 @@ export class TargetAnchor {
   readonly contentRoot: THREE.Group
   private orientationMode: AnchorOrientationMode = 'tabletop'
   private contentScale = 0.62
+  private hasPose = false
   private readonly poseFilter = new AdaptivePoseFilter()
+
+  // Scratch math objects (zero per-frame allocations)
+  private readonly _qBase = new THREE.Quaternion()
+  private readonly _qRootInv = new THREE.Quaternion()
+  private readonly _qWorldComp = new THREE.Quaternion()
+  private readonly _charUp = new THREE.Vector3()
+  private readonly _worldUp = new THREE.Vector3(0, 1, 0)
+  private readonly _axis = new THREE.Vector3()
 
   constructor(orientationMode: AnchorOrientationMode = 'tabletop') {
     this.root = new THREE.Group()
@@ -70,6 +81,8 @@ export class TargetAnchor {
       .set(pose.rotation.x, pose.rotation.y, pose.rotation.z, pose.rotation.w)
       .normalize()
     this.root.scale.setScalar(pose.scale)
+    this.hasPose = true
+    this.updateLocalAlignment()
     this.root.updateMatrix()
   }
 
@@ -107,11 +120,38 @@ export class TargetAnchor {
     this.contentRoot.scale.setScalar(this.contentScale)
     if (this.orientationMode === 'tabletop') {
       // Target local +Z points out of the card surface; rotating +90 deg around X maps local +Y -> target +Z
-      this.contentRoot.rotation.set(Math.PI / 2, 0, 0)
+      this._qBase.setFromAxisAngle(this._axis.set(1, 0, 0), Math.PI / 2)
       this.contentRoot.position.set(0, -0.1, 0.002)
     } else {
-      this.contentRoot.rotation.set(0, 0, 0)
+      this._qBase.identity()
       this.contentRoot.position.set(0, -0.48, 0.04)
+    }
+
+    if (!this.hasPose) {
+      this.contentRoot.quaternion.copy(this._qBase)
+      return
+    }
+
+    // Keep character upright against card tilt up to MAX_UPRIGHT_COMPENSATION_RAD (45 deg)
+    this._charUp.set(0, 1, 0).applyQuaternion(this._qBase).applyQuaternion(this.root.quaternion)
+    const dot = Math.max(-1, Math.min(1, this._charUp.dot(this._worldUp)))
+    const tiltAngle = Math.acos(dot)
+    if (tiltAngle > 1e-4) {
+      this._axis.crossVectors(this._charUp, this._worldUp)
+      if (this._axis.lengthSq() < 1e-8) {
+        this._axis.set(1, 0, 0).applyQuaternion(this.root.quaternion)
+      }
+      this._axis.normalize()
+      const compAngle = Math.min(tiltAngle, MAX_UPRIGHT_COMPENSATION_RAD)
+      this._qWorldComp.setFromAxisAngle(this._axis, compAngle)
+      this._qRootInv.copy(this.root.quaternion).invert()
+      this.contentRoot.quaternion
+        .copy(this._qRootInv)
+        .multiply(this._qWorldComp)
+        .multiply(this.root.quaternion)
+        .multiply(this._qBase)
+    } else {
+      this.contentRoot.quaternion.copy(this._qBase)
     }
   }
 }

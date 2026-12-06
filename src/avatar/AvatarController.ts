@@ -208,14 +208,14 @@ if (uScanGlowStrength > 0.001 || uEarlyHoloMix > 0.001) {
   if (uScanGlowStrength > 0.001) {
     float scanLine = exp(-pow(appearDist / 0.018, 2.0)) * step(appearDist, 0.002);
     float scanTrail = smoothstep(-0.12, 0.0, appearDist) * step(appearDist, 0.002) * 0.28;
-    vec3 goldCore = vec3(1.0, 0.90, 0.48);
-    vec3 crimsonGold = vec3(0.96, 0.55, 0.16);
-    vec3 scanCol = mix(crimsonGold, goldCore, scanLine);
+    vec3 cyanCore = vec3(0.68, 0.98, 1.0);
+    vec3 cyberBlue = vec3(0.08, 0.68, 1.0);
+    vec3 scanCol = mix(cyberBlue, cyanCore, scanLine);
     totalEmissiveRadiance += scanCol * (scanLine * 0.95 + scanTrail * (0.4 + 0.6 * appearFresnel)) * uScanGlowStrength;
   }
   if (uEarlyHoloMix > 0.001) {
-    vec3 tetGold = vec3(1.0, 0.82, 0.32);
-    totalEmissiveRadiance += tetGold * appearFresnel * uEarlyHoloMix;
+    vec3 holoCyan = vec3(0.18, 0.86, 1.0);
+    totalEmissiveRadiance += holoCyan * appearFresnel * uEarlyHoloMix;
   }
 }`,
         )
@@ -417,6 +417,7 @@ if (uScanGlowStrength > 0.001 || uEarlyHoloMix > 0.001) {
 
     this.container.scale.setScalar(scale)
     this.container.position.y = riseOffsetY
+    this.container.position.z = 0
     this.syncWorldBasis()
 
     const t = clamp01((p - 0.06) / 0.84)
@@ -434,6 +435,28 @@ if (uScanGlowStrength > 0.001 || uEarlyHoloMix > 0.001) {
   }
 
   /**
+   * Gradually dissolves and fades out the avatar (e.g. after stepping forward at the end of speech).
+   */
+  setDisappearProgress(progress: number, visibilityAlpha = 1, stepOffsetZ = 0): void {
+    const p = clamp01(progress)
+    const fadeEased = 1 - smoothstep01(0.08, 0.96, p)
+    const dissolveT = smoothstep01(0.12, 0.95, p)
+    const dissolve = 1 - (0.5 - 0.5 * Math.cos(dissolveT * Math.PI))
+    const holoMix = p > 0.02 && p < 0.98 ? Math.sin(p * Math.PI) * 0.28 : 0
+    const scanStrength = p > 0.08 && p < 0.92 ? Math.sin(dissolveT * Math.PI) * 0.85 : 0
+
+    this.container.scale.setScalar(1)
+    this.container.position.y = 0
+    this.container.position.z = stepOffsetZ
+    this.syncWorldBasis()
+
+    this.appearUniforms.uDissolveProgress.value = p >= 0.96 ? 0.0 : dissolve
+    this.appearUniforms.uFadeOpacity.value = clamp01(fadeEased * visibilityAlpha)
+    this.appearUniforms.uScanGlowStrength.value = scanStrength
+    this.appearUniforms.uEarlyHoloMix.value = holoMix
+  }
+
+  /**
    * Applies smooth visibility fade (and optional subtle settle scale) outside APPEARING
    * for tracking-loss grace fade-out and recovery without toggling transparent blending.
    */
@@ -446,6 +469,7 @@ if (uScanGlowStrength > 0.001 || uEarlyHoloMix > 0.001) {
   restoreNaturalMaterials(visibilityAlpha = 1): void {
     this.container.scale.setScalar(1)
     this.container.position.y = 0
+    this.container.position.z = 0
 
     this.appearUniforms.uDissolveProgress.value = 1.0
     this.appearUniforms.uFadeOpacity.value = clamp01(visibilityAlpha)

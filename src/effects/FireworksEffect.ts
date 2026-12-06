@@ -79,13 +79,13 @@ const QUALITY_SETTINGS: Record<QualityPreset, QualitySettings> = {
   high: { maxParticles: 7500, starScale: 0.58 },
 }
 
-// HOLOLAB themed vivid color palette: cyan, gold, violet, rose, warm-white accent
+// Deep high-contrast pyrotechnic palette that stays vivid over bright AR camera feeds
 const C = {
-  cyan: [0, 212, 255] as const,
-  gold: [255, 188, 24] as const,
-  violet: [162, 72, 255] as const,
-  rose: [255, 68, 148] as const,
-  white: [255, 244, 214] as const,
+  cyan: [0, 185, 255] as const,
+  gold: [255, 160, 0] as const,
+  violet: [155, 40, 255] as const,
+  rose: [255, 30, 120] as const,
+  white: [255, 225, 130] as const,
 }
 
 const PALETTES: readonly (readonly RgbTuple[])[] = [
@@ -226,10 +226,10 @@ export class FireworksEffect {
   constructor(quality: QualityPreset = 'medium') {
     this.group = new THREE.Group()
     this.group.name = 'HololabFireworksEffect'
-    // Positioned closely behind and beside the 30-deg-tilted avatar in TargetAnchor.contentRoot space
-    this.group.position.set(0, 0.78, -0.92)
+    // Positioned right over the card center where the avatar just disappeared
+    this.group.position.set(0, 0.22, 0)
     // Scale 100-unit aerial coordinates cleanly to AR card dimensions
-    this.group.scale.setScalar(0.0125)
+    this.group.scale.setScalar(0.022)
     this.group.visible = false
 
     this.quality = quality
@@ -296,7 +296,7 @@ export class FireworksEffect {
           vColor = aColor;
           vAlpha = aAlpha;
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = clamp(aSize * uDpr * (2.1 / max(0.45, -mv.z)), 2.8 * uDpr, 8.0 * uDpr);
+          gl_PointSize = clamp(aSize * uDpr * (1.55 / max(0.45, -mv.z)), 1.5 * uDpr, 4.2 * uDpr);
           gl_Position = projectionMatrix * mv;
         }
       `,
@@ -306,12 +306,15 @@ export class FireworksEffect {
         varying float vAlpha;
         void main() {
           vec2 uv = gl_PointCoord - 0.5;
-          float r = length(uv) * 2.0;
-          if (r > 1.0) discard;
-          float core = exp(-r * r * 18.0);
-          float body = smoothstep(1.0, 0.25, r);
-          vec3 col = mix(vColor, vec3(1.0), core * 0.28);
-          float alpha = clamp((core + body * 0.92) * vAlpha, 0.0, 1.0);
+          float r2 = dot(uv, uv) * 4.0;
+          if (r2 > 1.0) discard;
+          // High-contrast sharp spark core + subtle diffraction glint so colors pop in bright AR lighting
+          float core = exp(-r2 * 22.0);
+          float halo = exp(-r2 * 5.5) * 0.55;
+          float spike = (exp(-abs(uv.x) * 30.0) * exp(-abs(uv.y) * 9.0)
+            + exp(-abs(uv.y) * 30.0) * exp(-abs(uv.x) * 9.0)) * 0.4;
+          vec3 col = mix(vColor, vec3(1.0, 0.96, 0.88), core * 0.16);
+          float alpha = clamp((core + halo + spike) * vAlpha * 1.45, 0.0, 1.0);
           gl_FragColor = vec4(col, alpha);
         }
       `,
@@ -349,7 +352,7 @@ export class FireworksEffect {
         varying vec3 vColor;
         varying float vAlpha;
         void main() {
-          gl_FragColor = vec4(vColor, vAlpha);
+          gl_FragColor = vec4(vColor, clamp(vAlpha * 1.35, 0.0, 1.0));
         }
       `,
     })
@@ -451,34 +454,32 @@ export class FireworksEffect {
   }
 
   private choreographShow(): void {
-    // Spread lateral bursts left & right so center above avatar stays clean & unobstructed
-    // Timed so rockets launch over 0..4.8s, burst at 2..7s, and fade out cleanly by ~9.5s
-    const xrSide = () => (Math.random() < 0.5 ? rand(-44, -22) : rand(22, 44))
-    const zr = () => rand(-6, 4)
+    // Centered right over the spot where the avatar just disappeared
+    const xrCenter = () => rand(-22, 22)
+    const zr = () => rand(-8, 8)
 
-    // 1. Opening symmetric cyan + gold + rose volley (0.0s - 1.2s)
-    this.fire(0.05, -28, zr(), shellOf(4), [C.cyan, C.gold], 'chrysanthemum')
-    this.fire(0.05, 28, zr(), shellOf(4), [C.violet, C.rose], 'chrysanthemum')
-    this.fire(0.55, -42, zr(), shellOf(3), [C.gold, C.rose], 'peony')
-    this.fire(0.7, 42, zr(), shellOf(3), [C.cyan, C.violet], 'glitter')
+    // 1. Opening centerpiece + symmetric volley (0.0s - 1.2s)
+    this.fire(0.05, 0, 0, shellOf(4), [C.cyan, C.gold], 'chrysanthemum')
+    this.fire(0.25, -16, zr(), shellOf(3), [C.violet, C.rose], 'peony')
+    this.fire(0.45, 16, zr(), shellOf(3), [C.cyan, C.white], 'glitter')
 
     // 2. Choreographed color theme & volley (1.2s - 2.9s)
-    this.fire(1.25, -24, zr(), shellOf(5), [C.violet, C.cyan], 'pistil')
-    this.fire(1.55, 24, zr(), shellOf(5), [C.gold, C.rose], 'crossette')
-    this.fire(2.05, -44, zr(), shellOf(4), [C.cyan, C.gold], 'dahlia')
-    this.fire(2.3, 44, zr(), shellOf(4), [C.rose, C.violet], 'spider')
-    this.fire(2.75, 0, -10, shellOf(6), [C.gold, C.cyan, C.rose], 'ring')
+    this.fire(1.2, -14, zr(), shellOf(5), [C.violet, C.cyan], 'pistil')
+    this.fire(1.5, 14, zr(), shellOf(5), [C.gold, C.rose], 'crossette')
+    this.fire(2.0, -22, zr(), shellOf(4), [C.cyan, C.gold], 'dahlia')
+    this.fire(2.25, 22, zr(), shellOf(4), [C.rose, C.violet], 'spider')
+    this.fire(2.7, 0, 0, shellOf(6), [C.gold, C.cyan, C.rose], 'ring')
 
     // 3. Grand Finale (3.1s - 4.8s)
     const finaleCount = this.quality === 'low' ? 5 : this.quality === 'medium' ? 7 : 9
     for (let i = 0; i < finaleCount; i++) {
       const t = 3.1 + (i / finaleCount) * 1.6 + rand(0, 0.1)
       const sh = i % 3 === 0 ? shellOf(6) : pick([shellOf(3), shellOf(4), shellOf(5)])
-      this.fire(t, xrSide(), zr(), sh, pick(PALETTES), pick(FINALE_TYPES))
+      this.fire(t, xrCenter(), zr(), sh, pick(PALETTES), pick(FINALE_TYPES))
     }
     // Centerpiece kamuro + willow finale crowns
-    this.fire(4.5, -26, -6, shellOf(6), [C.gold, C.rose], 'kamuro')
-    this.fire(4.7, 26, -6, shellOf(6), [C.cyan, C.violet], 'willow')
+    this.fire(4.5, -12, 0, shellOf(6), [C.gold, C.rose], 'kamuro')
+    this.fire(4.7, 12, 0, shellOf(6), [C.cyan, C.violet], 'willow')
   }
 
   private fire(

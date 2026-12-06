@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import * as THREE from 'three'
 import { TargetAnchor } from '../src/ar/TargetAnchor'
 
 describe('TargetAnchor', () => {
@@ -119,5 +120,39 @@ describe('TargetAnchor', () => {
     ).toBe(true)
     expect(anchor.root.position.x).toBeCloseTo(0.5, 5)
     expect(anchor.root.scale.x).toBeCloseTo(1.2, 5)
+  })
+
+  it('keeps model upright when card is tilted up to 45 degrees and clamps beyond 45 degrees', () => {
+    const anchor = new TargetAnchor('upright')
+
+    // 30-deg tilt around X -> model world up remains (0, 1, 0)
+    const q30 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 6)
+    expect(
+      anchor.applyRawPose({
+        position: { x: 0, y: 0, z: -1 },
+        rotation: { x: q30.x, y: q30.y, z: q30.z, w: q30.w },
+        scale: 1,
+      }),
+    ).toBe(true)
+    anchor.root.updateMatrixWorld(true)
+    const up30 = new THREE.Vector3(0, 1, 0).applyQuaternion(
+      anchor.contentRoot.getWorldQuaternion(new THREE.Quaternion()),
+    )
+    expect(up30.y).toBeCloseTo(1, 4)
+
+    // 75-deg tilt around Z -> clamped to 45 deg compensation, leaving 30 deg residual tilt (cos 30 deg ≈ 0.866)
+    const q75 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (75 * Math.PI) / 180)
+    expect(
+      anchor.applyRawPose({
+        position: { x: 0, y: 0, z: -1 },
+        rotation: { x: q75.x, y: q75.y, z: q75.z, w: q75.w },
+        scale: 1,
+      }),
+    ).toBe(true)
+    anchor.root.updateMatrixWorld(true)
+    const up75 = new THREE.Vector3(0, 1, 0).applyQuaternion(
+      anchor.contentRoot.getWorldQuaternion(new THREE.Quaternion()),
+    )
+    expect(up75.y).toBeCloseTo(Math.cos(Math.PI / 6), 4)
   })
 })

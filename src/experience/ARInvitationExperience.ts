@@ -22,7 +22,7 @@ import { InvitationUI } from '../ui/InvitationUI'
 
 const APPEARING_DURATION_SEC = 2.2
 const GREETING_DURATION_SEC = 3.0
-const CELEBRATING_DURATION_SEC = 3.0
+const CELEBRATING_DURATION_SEC = 1.3
 const FIREWORKS_TO_CARD_DELAY_SEC = 2.6
 const TABLETOP_MODEL_TILT_X = 0
 
@@ -106,6 +106,7 @@ export class ARInvitationExperience {
       onStartAR: () => void this.startAR(),
       onStartPreview: () => void this.startPreview(),
       onReplay: () => this.replay(),
+      onSkipToOutro: () => this.skipToOutro(),
       onToggleMute: () => this.toggleMute(),
       onQualityChange: (preset) => this.setQuality(preset),
       onOrientationToggle: () => this.toggleOrientation(),
@@ -476,11 +477,32 @@ export class ARInvitationExperience {
     }
 
     // Timeline progression
+    let shadowAlphaFactor = 1
     if (state === 'APPEARING') {
       const p = Math.min(1, stateElapsed / APPEARING_DURATION_SEC)
+      shadowAlphaFactor = Math.min(1, p * 1.25)
       this.avatarController.setAppearanceProgress(p, this.totalTimeSec, track.visibilityAlpha)
       if (p >= 1) {
         this.stateMachine.transition('GREETING')
+      }
+    } else if (state === 'CELEBRATING') {
+      const disappearP = Math.max(0, Math.min(1, stateElapsed / 1.15))
+      shadowAlphaFactor = 1 - disappearP
+      this.avatarController.setDisappearProgress(disappearP, track.visibilityAlpha, 0)
+      if (stateElapsed >= CELEBRATING_DURATION_SEC) {
+        this.stateMachine.transition('FIREWORKS')
+      }
+    } else if (state === 'FIREWORKS' || state === 'INVITATION_DISPLAY' || state === 'COMPLETED') {
+      shadowAlphaFactor = 0
+      this.avatarController.setDisappearProgress(1, track.visibilityAlpha, 0)
+      if (state === 'FIREWORKS') {
+        if (stateElapsed >= FIREWORKS_TO_CARD_DELAY_SEC) {
+          this.stateMachine.transition('INVITATION_DISPLAY')
+        }
+      } else if (state === 'INVITATION_DISPLAY') {
+        if (this.fireworksEffect.isComplete() || stateElapsed >= 7.0) {
+          this.stateMachine.transition('COMPLETED')
+        }
       }
     } else {
       this.avatarController.setVisibilityFade(track.visibilityAlpha, track.recoveryScale)
@@ -498,18 +520,6 @@ export class ARInvitationExperience {
         ) {
           this.stateMachine.transition('CELEBRATING')
         }
-      } else if (state === 'CELEBRATING') {
-        if (stateElapsed >= CELEBRATING_DURATION_SEC) {
-          this.stateMachine.transition('FIREWORKS')
-        }
-      } else if (state === 'FIREWORKS') {
-        if (stateElapsed >= FIREWORKS_TO_CARD_DELAY_SEC) {
-          this.stateMachine.transition('INVITATION_DISPLAY')
-        }
-      } else if (state === 'INVITATION_DISPLAY') {
-        if (this.fireworksEffect.isComplete() || stateElapsed >= 7.0) {
-          this.stateMachine.transition('COMPLETED')
-        }
       }
     }
 
@@ -520,8 +530,7 @@ export class ARInvitationExperience {
       state === 'APPEARING' ? Math.min(1, stateElapsed / APPEARING_DURATION_SEC) : 1
 
     if (this.shadowCatcherMat) {
-      const appearShadowFactor = state === 'APPEARING' ? Math.min(1, appearProgress * 1.25) : 1
-      this.shadowCatcherMat.opacity = 0.28 * appearShadowFactor * track.visibilityAlpha
+      this.shadowCatcherMat.opacity = 0.28 * shadowAlphaFactor * track.visibilityAlpha
     }
 
     this.hologramEffect.update(
@@ -571,6 +580,26 @@ export class ARInvitationExperience {
     this.avatarController.restoreNaturalMaterials(tracked ? 1 : 0)
     this.targetAnchor.setVisible(tracked)
     this.stateMachine.replay(tracked)
+  }
+
+  skipToOutro(): void {
+    const cur = this.stateMachine.getState()
+    if (cur !== 'APPEARING' && cur !== 'GREETING' && cur !== 'SPEAKING') {
+      return
+    }
+    this.audioStartedForRun = true
+    this.audioController.reset()
+    this.avatarController.restoreNaturalMaterials(1)
+    if (cur === 'APPEARING') {
+      this.stateMachine.transition('GREETING')
+      this.stateMachine.transition('SPEAKING')
+      this.stateMachine.transition('CELEBRATING')
+    } else if (cur === 'GREETING') {
+      this.stateMachine.transition('SPEAKING')
+      this.stateMachine.transition('CELEBRATING')
+    } else {
+      this.stateMachine.transition('CELEBRATING')
+    }
   }
 
   private toggleMute(): void {
