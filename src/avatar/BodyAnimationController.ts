@@ -35,12 +35,16 @@ const BONE_NAME_CANDIDATES: Record<string, readonly string[]> = {
   Humano_L_Thumb2: ['Humano_L_Thumb2', 'Hrig_LeftHandThumb2'],
   Humano_L_Index1: ['Humano_L_Index1', 'Hrig_LeftHandIndex1'],
   Humano_L_Index2: ['Humano_L_Index2', 'Hrig_LeftHandIndex2'],
+  Humano_L_Index3: ['Humano_L_Index3', 'Hrig_LeftHandIndex3'],
   Humano_L_Mid1: ['Humano_L_Mid1', 'Hrig_LeftHandMiddle1'],
   Humano_L_Mid2: ['Humano_L_Mid2', 'Hrig_LeftHandMiddle2'],
+  Humano_L_Mid3: ['Humano_L_Mid3', 'Hrig_LeftHandMiddle3'],
   Humano_L_Ring1: ['Humano_L_Ring1', 'Hrig_LeftHandRing1'],
   Humano_L_Ring2: ['Humano_L_Ring2', 'Hrig_LeftHandRing2'],
+  Humano_L_Ring3: ['Humano_L_Ring3', 'Hrig_LeftHandRing3'],
   Humano_L_Pinky1: ['Humano_L_Pinky1', 'Hrig_LeftHandPinky1'],
   Humano_L_Pinky2: ['Humano_L_Pinky2', 'Hrig_LeftHandPinky2'],
+  Humano_L_Pinky3: ['Humano_L_Pinky3', 'Hrig_LeftHandPinky3'],
   Humano_R_Thumb1: ['Humano_R_Thumb1', 'Hrig_RightHandThumb1'],
   Humano_R_Thumb2: ['Humano_R_Thumb2', 'Hrig_RightHandThumb2'],
   Humano_R_Index1: ['Humano_R_Index1', 'Hrig_RightHandIndex1'],
@@ -484,22 +488,22 @@ export class BodyAnimationController {
         const frac = k / steps
         const phase = (k % steps) * ((Math.PI * 2) / steps)
 
-        // Formal, respectful hands-clasped-below-navel posture:
-        // upper arms vertical along torso, ~90deg elbow bend, forearms angled inward & slightly down,
-        // wrists straight & close at center front, right hand resting gently over left hand.
+        // Classic polite presenter clasp matching reference close-up:
+        // Left hand resting softly ON TOP OF right hand at the waist midline,
+        // gentle shallow-V forearms, all 4 fingers pressed snugly together in a sleek diagonal drape,
+        // thumbs tucked neatly out of sight, right fingertips peeking softly beneath left hand.
         const sway = Math.sin(phase)
         const breath = Math.sin(phase * 2)
-        const gentlePulse = Math.sin(phase + 0.4)
 
         const leftUpperZ = -1.16 + 0.008 * breath
         const rightUpperZ = 1.16 - 0.008 * breath
-        const leftUpperPitch = -0.008 - 0.008 * gentlePulse
-        const rightUpperPitch = -0.068 - 0.008 * gentlePulse
-        const leftUpperYaw = -0.68 + 0.008 * sway
-        const rightUpperYaw = 0.62 + 0.008 * sway
+        const leftUpperPitch = -0.145 - 0.006 * breath
+        const rightUpperPitch = 0.015 - 0.006 * breath
+        const leftUpperYaw = -0.56
+        const rightUpperYaw = 0.54
 
-        const leftElbowBend = 1.06 + 0.015 * breath
-        const rightElbowBend = 1.09 + 0.015 * breath
+        const leftElbowBend = 0.94 + 0.014 * breath
+        const rightElbowBend = 1.12 + 0.014 * breath
 
         times.push(Number((frac * duration).toFixed(4)))
         poses.push(
@@ -524,36 +528,41 @@ export class BodyAnimationController {
             ],
             Humano_L_Forearm: [
               { axis: [0, 1, 0], angle: -leftElbowBend },
-              { axis: [1, 0, 0], angle: 0.28 + 0.012 * gentlePulse },
+              { axis: [1, 0, 0], angle: 0.5 },
             ],
             Humano_R_Forearm: [
               { axis: [0, 1, 0], angle: rightElbowBend },
-              { axis: [1, 0, 0], angle: 0.36 - 0.012 * gentlePulse },
+              { axis: [1, 0, 0], angle: 0.44 },
             ],
-            // Wrists straight & aligned with forearms
-            Humano_L_Hand: [{ axis: [0, 0, 1], angle: -0.03 }],
-            Humano_R_Hand: [{ axis: [0, 0, 1], angle: 0.03 }],
-            // All ten fingers pressed gently together, softly curved & relaxed; thumbs resting forward/inward
-            Humano_L_Thumb1: [{ axis: [0, 1, 0], angle: 0.22 }, { axis: [0, 0, 1], angle: -0.06 }],
-            Humano_L_Thumb2: [{ axis: [0, 0, 1], angle: -0.06 }],
-            Humano_L_Index1: [{ axis: [0, 0, 1], angle: -0.18 }, { axis: [0, 1, 0], angle: 0.06 }],
-            Humano_L_Index2: [{ axis: [0, 0, 1], angle: -0.22 }],
-            Humano_L_Mid1: [{ axis: [0, 0, 1], angle: -0.2 }],
-            Humano_L_Mid2: [{ axis: [0, 0, 1], angle: -0.24 }],
-            Humano_L_Ring1: [{ axis: [0, 0, 1], angle: -0.22 }, { axis: [0, 1, 0], angle: -0.05 }],
-            Humano_L_Ring2: [{ axis: [0, 0, 1], angle: -0.24 }],
-            Humano_L_Pinky1: [{ axis: [0, 0, 1], angle: -0.24 }, { axis: [0, 1, 0], angle: -0.1 }],
-            Humano_L_Pinky2: [{ axis: [0, 0, 1], angle: -0.24 }],
-            Humano_R_Thumb1: [{ axis: [0, 1, 0], angle: -0.22 }, { axis: [0, 0, 1], angle: 0.06 }],
-            Humano_R_Thumb2: [{ axis: [0, 0, 1], angle: 0.06 }],
-            Humano_R_Index1: [{ axis: [0, 0, 1], angle: 0.22 }, { axis: [0, 1, 0], angle: -0.06 }],
-            Humano_R_Index2: [{ axis: [0, 0, 1], angle: 0.26 }],
-            Humano_R_Mid1: [{ axis: [0, 0, 1], angle: 0.24 }],
-            Humano_R_Mid2: [{ axis: [0, 0, 1], angle: 0.28 }],
-            Humano_R_Ring1: [{ axis: [0, 0, 1], angle: 0.26 }, { axis: [0, 1, 0], angle: 0.05 }],
-            Humano_R_Ring2: [{ axis: [0, 0, 1], angle: 0.28 }],
-            Humano_R_Pinky1: [{ axis: [0, 0, 1], angle: 0.28 }, { axis: [0, 1, 0], angle: 0.1 }],
-            Humano_R_Pinky2: [{ axis: [0, 0, 1], angle: 0.28 }],
+            // Left (top) hand drapes softly over the back of right hand; right (bottom) lies parallel underneath
+            Humano_L_Hand: [{ axis: [0, 0, 1], angle: -0.14 }, { axis: [0, 1, 0], angle: -0.22 }],
+            Humano_R_Hand: [{ axis: [0, 0, 1], angle: 0.28 }],
+            // Left (top) hand: 4 fingers pressed snugly together in sleek diagonal drape; thumb tucked out of sight
+            Humano_L_Thumb1: [{ axis: [0, 1, 0], angle: 0.5 }, { axis: [0, 0, 1], angle: 0.3 }],
+            Humano_L_Thumb2: [{ axis: [0, 0, 1], angle: -0.1 }],
+            Humano_L_Index1: [{ axis: [0, 0, 1], angle: -0.46 }, { axis: [0, 1, 0], angle: 0.04 }],
+            Humano_L_Index2: [{ axis: [0, 0, 1], angle: -0.52 }],
+            Humano_L_Index3: [{ axis: [0, 0, 1], angle: -0.32 }],
+            Humano_L_Mid1: [{ axis: [0, 0, 1], angle: -0.54 }, { axis: [0, 1, 0], angle: 0.0 }],
+            Humano_L_Mid2: [{ axis: [0, 0, 1], angle: -0.58 }],
+            Humano_L_Mid3: [{ axis: [0, 0, 1], angle: -0.36 }],
+            Humano_L_Ring1: [{ axis: [0, 0, 1], angle: -0.56 }, { axis: [0, 1, 0], angle: -0.06 }],
+            Humano_L_Ring2: [{ axis: [0, 0, 1], angle: -0.6 }],
+            Humano_L_Ring3: [{ axis: [0, 0, 1], angle: -0.36 }],
+            Humano_L_Pinky1: [{ axis: [0, 0, 1], angle: -0.58 }, { axis: [0, 1, 0], angle: -0.12 }],
+            Humano_L_Pinky2: [{ axis: [0, 0, 1], angle: -0.62 }],
+            Humano_L_Pinky3: [{ axis: [0, 0, 1], angle: -0.38 }],
+            // Right (bottom) hand: fingers pressed together & gently curved underneath so only soft fingertips peek out
+            Humano_R_Thumb1: [{ axis: [0, 1, 0], angle: -0.58 }, { axis: [0, 0, 1], angle: -0.18 }],
+            Humano_R_Thumb2: [{ axis: [0, 0, 1], angle: 0.32 }],
+            Humano_R_Index1: [{ axis: [0, 0, 1], angle: 0.44 }, { axis: [0, 1, 0], angle: -0.1 }],
+            Humano_R_Index2: [{ axis: [0, 0, 1], angle: 0.44 }],
+            Humano_R_Mid1: [{ axis: [0, 0, 1], angle: 0.44 }, { axis: [0, 1, 0], angle: -0.02 }],
+            Humano_R_Mid2: [{ axis: [0, 0, 1], angle: 0.44 }],
+            Humano_R_Ring1: [{ axis: [0, 0, 1], angle: 0.44 }, { axis: [0, 1, 0], angle: 0.08 }],
+            Humano_R_Ring2: [{ axis: [0, 0, 1], angle: 0.44 }],
+            Humano_R_Pinky1: [{ axis: [0, 0, 1], angle: 0.44 }, { axis: [0, 1, 0], angle: 0.16 }],
+            Humano_R_Pinky2: [{ axis: [0, 0, 1], angle: 0.44 }],
             Humano_NeckTwist01: [
               { axis: [0, 1, 0], angle: Math.sin(phase + 0.35) * 0.025 },
               { axis: [1, 0, 0], angle: Math.sin(phase * 2 + 0.2) * 0.015 },
