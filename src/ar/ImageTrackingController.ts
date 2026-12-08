@@ -111,7 +111,7 @@ export class ImageTrackingController {
 
     XR8.XrController.configure({
       imageTargetData: [imageTargetMetadata],
-      disableWorldTracking: true,
+      disableWorldTracking: false,
     })
 
     const expectedTargetName =

@@ -3,18 +3,18 @@
   "metadata": {
     "brand": "HOLOLAB",
     "isPlaceholder": false,
-    "sourceFile": "card-v3.png"
+    "sourceFile": "card-v4.png"
   },
   "name": "hololab-card",
   "type": "PLANAR",
   "properties": {
-    "left": 3,
+    "left": 35,
     "top": 0,
-    "width": 1084,
-    "height": 1445,
+    "width": 1052,
+    "height": 1402,
     "isRotated": false,
-    "originalWidth": 1089,
-    "originalHeight": 1445
+    "originalWidth": 1122,
+    "originalHeight": 1402
   },
   "resources": {
     "originalImage": "hololab-card_original.png",
@@ -22,6 +22,6 @@
     "thumbnailImage": "hololab-card_thumbnail.png",
     "luminanceImage": "hololab-card_luminance.png"
   },
-  "created": 1796358377676,
-  "updated": 1796358377676
+  "created": 1796724798128,
+  "updated": 1796724798128
 }

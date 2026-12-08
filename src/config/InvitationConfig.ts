@@ -5,6 +5,7 @@ export type AnchorOrientationMode = 'tabletop' | 'upright'
 
 export interface InvitationAssetPaths {
   avatarModel: string
+  avatarVideo: string
   audioMp3: string
   lipSyncJson: string
   imageTargetJson: string
@@ -29,6 +30,7 @@ export interface InvitationConfig {
 
 export const DEFAULT_INVITATION_ASSETS: InvitationAssetPaths = {
   avatarModel: '/assets/models/avatar.glb',
+  avatarVideo: '/assets/videos/lam-alpha.mp4',
   audioMp3: '/assets/audio/audio.mp3',
   lipSyncJson: '/assets/animations/invitation-lipsync.json',
   imageTargetJson: '/assets/image-targets/hololab-card/hololab-card.json',

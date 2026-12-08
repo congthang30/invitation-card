@@ -122,10 +122,10 @@ describe('TargetAnchor', () => {
     expect(anchor.root.scale.x).toBeCloseTo(1.2, 5)
   })
 
-  it('keeps model upright when card is tilted up to 45 degrees and clamps beyond 45 degrees', () => {
-    const anchor = new TargetAnchor('upright')
+  it('keeps model rigidly locked to the card plane without following camera tilt', () => {
+    const anchor = new TargetAnchor('tabletop')
 
-    // 30-deg tilt around X -> model world up remains (0, 1, 0)
+    // 30-deg tilt around X -> contentRoot local rotation stays +90 deg X (perpendicular to card)
     const q30 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 6)
     expect(
       anchor.applyRawPose({
@@ -134,13 +134,12 @@ describe('TargetAnchor', () => {
         scale: 1,
       }),
     ).toBe(true)
-    anchor.root.updateMatrixWorld(true)
-    const up30 = new THREE.Vector3(0, 1, 0).applyQuaternion(
-      anchor.contentRoot.getWorldQuaternion(new THREE.Quaternion()),
-    )
-    expect(up30.y).toBeCloseTo(1, 4)
+    expect(anchor.contentRoot.rotation.x).toBeCloseTo(Math.PI / 2, 5)
+    expect(anchor.contentRoot.rotation.y).toBeCloseTo(0, 5)
+    expect(anchor.contentRoot.rotation.z).toBeCloseTo(0, 5)
 
-    // 75-deg tilt around Z -> clamped to 45 deg compensation, leaving 30 deg residual tilt (cos 30 deg ≈ 0.866)
+    // 75-deg roll around Z in upright mode -> contentRoot stays identity relative to card
+    anchor.setOrientationMode('upright')
     const q75 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (75 * Math.PI) / 180)
     expect(
       anchor.applyRawPose({
@@ -149,10 +148,8 @@ describe('TargetAnchor', () => {
         scale: 1,
       }),
     ).toBe(true)
-    anchor.root.updateMatrixWorld(true)
-    const up75 = new THREE.Vector3(0, 1, 0).applyQuaternion(
-      anchor.contentRoot.getWorldQuaternion(new THREE.Quaternion()),
-    )
-    expect(up75.y).toBeCloseTo(Math.cos(Math.PI / 6), 4)
+    expect(anchor.contentRoot.rotation.x).toBeCloseTo(0, 5)
+    expect(anchor.contentRoot.rotation.y).toBeCloseTo(0, 5)
+    expect(anchor.contentRoot.rotation.z).toBeCloseTo(0, 5)
   })
 })

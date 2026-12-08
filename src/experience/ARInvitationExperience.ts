@@ -4,11 +4,7 @@ import { ImageTrackingController } from '../ar/ImageTrackingController'
 import { PreviewSceneController } from '../ar/PreviewSceneController'
 import { TargetAnchor, type RawTargetPose } from '../ar/TargetAnchor'
 import { TrackingLifecycleManager } from '../ar/TrackingLifecycleManager'
-import { AudioController } from '../audio/AudioController'
-import { AvatarController } from '../avatar/AvatarController'
-import { BodyAnimationController } from '../avatar/BodyAnimationController'
-import { FacialAnimationController } from '../avatar/FacialAnimationController'
-import { LipSyncController } from '../avatar/LipSyncController'
+import { VideoAvatarController } from '../avatar/VideoAvatarController'
 import {
   DEFAULT_INVITATION_CONFIG,
   type AnchorOrientationMode,
@@ -21,10 +17,10 @@ import { ExperienceStateMachine, type ExperienceState } from '../state/Experienc
 import { InvitationUI } from '../ui/InvitationUI'
 
 const APPEARING_DURATION_SEC = 2.2
-const GREETING_DURATION_SEC = 3.0
+const GREETING_DURATION_SEC = 0.0
 const CELEBRATING_DURATION_SEC = 1.3
 const FIREWORKS_TO_CARD_DELAY_SEC = 2.6
-const TABLETOP_MODEL_TILT_X = 0
+const TABLETOP_MODEL_TILT_X = -Math.PI / 6
 
 export interface PerformanceTelemetry {
   fps: number
@@ -48,11 +44,7 @@ export class ARInvitationExperience {
   private readonly stateMachine = new ExperienceStateMachine()
   private readonly targetAnchor = new TargetAnchor('tabletop')
   private readonly trackingLifecycle = new TrackingLifecycleManager()
-  private readonly avatarController = new AvatarController()
-  private readonly bodyAnimation = new BodyAnimationController()
-  private readonly lipSync = new LipSyncController()
-  private readonly facialAnimation = new FacialAnimationController()
-  private readonly audioController: AudioController
+  private readonly videoAvatar = new VideoAvatarController()
   private readonly hologramEffect: HologramEffect
   private readonly fireworksEffect: FireworksEffect
   private readonly trackingController = new ImageTrackingController()
@@ -98,7 +90,6 @@ export class ARInvitationExperience {
     this.config = config
     this.quality = this.detectDefaultQuality()
 
-    this.audioController = new AudioController(this.config.assets.audioMp3)
     this.hologramEffect = new HologramEffect(this.quality)
     this.fireworksEffect = new FireworksEffect(this.quality)
 
@@ -133,7 +124,7 @@ export class ARInvitationExperience {
       this.onStateEntered(next, prev)
     })
 
-    this.audioController.onEnded(() => {
+    this.videoAvatar.onEnded(() => {
       if (this.stateMachine.getState() === 'SPEAKING') {
         this.stateMachine.transition('CELEBRATING')
       }
@@ -142,27 +133,23 @@ export class ARInvitationExperience {
 
   async init(): Promise<void> {
     this.ui.updateState('LOADING')
-    this.ui.setAssetsReady(false, 'Đang tải nhân vật 3D, giọng nói & lip-sync...')
+    this.ui.setAssetsReady(false, 'Đang tải video thiệp mời & hiệu ứng AR...')
 
     try {
-      const [modelRoot, lipData, targetRes] = await Promise.all([
-        this.avatarController.load(this.config.assets.avatarModel),
-        this.lipSync.load(this.config.assets.lipSyncJson),
+      const [, targetRes] = await Promise.all([
+        this.videoAvatar.load(this.config.assets.avatarVideo),
         fetch(this.config.assets.imageTargetJson).then(async (res) => {
           if (!res.ok) throw new Error(`Failed to load image target JSON (${res.status})`)
           return res.json()
         }),
-        this.audioController.preload(),
       ])
 
       this.imageTargetData = targetRes
-      this.hologramEffect.setAvatarHeight(this.avatarController.getAvatarHeight())
-      this.bodyAnimation.init(modelRoot)
-      this.facialAnimation.bindMeshes(modelRoot, lipData.blendshapeNames)
+      this.hologramEffect.setAvatarHeight(this.videoAvatar.getAvatarHeight())
 
-      // Mount avatar, hologram pedestal, and fireworks under TargetAnchor.contentRoot
+      // Mount video avatar, hologram pedestal, and fireworks under TargetAnchor.contentRoot
       this.targetAnchor.contentRoot.add(this.hologramEffect.group)
-      this.targetAnchor.contentRoot.add(this.avatarController.container)
+      this.targetAnchor.contentRoot.add(this.videoAvatar.container)
       this.targetAnchor.contentRoot.add(this.fireworksEffect.group)
 
       this.ui.setAssetsReady(
@@ -178,12 +165,20 @@ export class ARInvitationExperience {
 
   async startAR(): Promise<void> {
     if (this.activeDriver !== 'none' || !this.imageTargetData) return
-    await this.audioController.unlock()
+    await this.videoAvatar.unlock()
     this.ui.hideStartOverlay()
     this.activeDriver = 'ar'
     this.trackingLifecycle.configure({
-      minStableUpdates: 3,
-      minReacquireUpdates: 2,
+      stabilityDelaySec: 0.12,
+      minStableUpdates: 2,
+      reacquireStabilitySec: 0.04,
+      minReacquireUpdates: 1,
+      microHoldSec: 0.3,
+      microFadeOutSec: 0.18,
+      maxMicroHoldLinearSpeed: 0.65,
+      maxMicroHoldAngularSpeed: 1.8,
+      graceHoldSec: 1.15,
+      briefRecoveryFadeSec: 0.14,
     })
     this.stateMachine.transition('SCANNING')
 
@@ -207,7 +202,7 @@ export class ARInvitationExperience {
 
   async startPreview(): Promise<void> {
     if (this.activeDriver !== 'none') return
-    await this.audioController.unlock()
+    await this.videoAvatar.unlock()
     this.ui.hideStartOverlay()
     this.activeDriver = 'preview'
     this.trackingLifecycle.configure({
@@ -237,7 +232,6 @@ export class ARInvitationExperience {
 
   private attachToScene(scene: THREE.Scene, renderer: THREE.WebGLRenderer): void {
     this.renderer = renderer
-    this.avatarController.applyRendererCapabilities(renderer)
 
     if (!this.sceneAttached) {
       renderer.shadowMap.enabled = this.quality !== 'low'
@@ -340,8 +334,7 @@ export class ARInvitationExperience {
     const resumingFromInterrupt = prev === 'TRACKING_LOST' || prev === 'PAUSED'
 
     if (next === 'TRACKING_LOST' || next === 'PAUSED') {
-      this.audioController.pause()
-      this.bodyAnimation.setPaused(true)
+      this.videoAvatar.pause()
       this.fireworksEffect.setPaused(true)
       if (next === 'TRACKING_LOST') {
         this.targetAnchor.setVisible(false)
@@ -351,10 +344,9 @@ export class ARInvitationExperience {
 
     if (resumingFromInterrupt) {
       this.targetAnchor.setVisible(this.isTargetVisible)
-      this.bodyAnimation.setPaused(false)
       this.fireworksEffect.setPaused(false)
       if (next === 'SPEAKING') {
-        void this.audioController.resume()
+        void this.videoAvatar.resume()
       }
       return
     }
@@ -368,29 +360,25 @@ export class ARInvitationExperience {
         this.audioStartedForRun = false
         this.speakingFallbackTimer = 0
         this.targetAnchor.setVisible(this.isTargetVisible)
-        this.avatarController.setAppearanceProgress(0, 0, 1)
-        this.bodyAnimation.setPaused(false)
-        this.bodyAnimation.transitionTo('Appear', 0.15)
+        this.videoAvatar.showFirstFrame()
+        this.videoAvatar.setAppearanceProgress(0, 0, 1)
         break
 
       case 'GREETING':
-        this.avatarController.restoreNaturalMaterials()
-        this.bodyAnimation.transitionTo('Bow', 0.45)
+        this.videoAvatar.restoreNaturalMaterials()
         break
 
       case 'SPEAKING':
-        this.bodyAnimation.transitionTo('Talking', 0.5)
         if (!this.audioStartedForRun) {
           this.audioStartedForRun = true
-          void this.audioController.playFromStart().catch(() => {
-            // If browser blocked audio unexpectedly, still drive lip-sync timer via fallback
+          void this.videoAvatar.playFromStart().catch(() => {
+            // If browser blocked video playback unexpectedly, still advance via fallback timer
           })
         }
         break
 
       case 'CELEBRATING':
-        this.facialAnimation.update(0.016, 'CELEBRATING', this.lipSync, 0)
-        this.bodyAnimation.transitionTo('Celebrate', 0.45)
+        this.videoAvatar.pause()
         break
 
       case 'FIREWORKS':
@@ -398,11 +386,7 @@ export class ARInvitationExperience {
         break
 
       case 'INVITATION_DISPLAY':
-        this.bodyAnimation.transitionTo('FinalIdle', 0.45)
-        break
-
       case 'COMPLETED':
-        this.bodyAnimation.transitionTo('FinalIdle', 0.4)
         break
 
       default:
@@ -481,20 +465,20 @@ export class ARInvitationExperience {
     if (state === 'APPEARING') {
       const p = Math.min(1, stateElapsed / APPEARING_DURATION_SEC)
       shadowAlphaFactor = Math.min(1, p * 1.25)
-      this.avatarController.setAppearanceProgress(p, this.totalTimeSec, track.visibilityAlpha)
+      this.videoAvatar.setAppearanceProgress(p, this.totalTimeSec, track.visibilityAlpha)
       if (p >= 1) {
         this.stateMachine.transition('GREETING')
       }
     } else if (state === 'CELEBRATING') {
       const disappearP = Math.max(0, Math.min(1, stateElapsed / 1.15))
       shadowAlphaFactor = 1 - disappearP
-      this.avatarController.setDisappearProgress(disappearP, track.visibilityAlpha, 0)
+      this.videoAvatar.setDisappearProgress(disappearP, track.visibilityAlpha, 0)
       if (stateElapsed >= CELEBRATING_DURATION_SEC) {
         this.stateMachine.transition('FIREWORKS')
       }
     } else if (state === 'FIREWORKS' || state === 'INVITATION_DISPLAY' || state === 'COMPLETED') {
       shadowAlphaFactor = 0
-      this.avatarController.setDisappearProgress(1, track.visibilityAlpha, 0)
+      this.videoAvatar.setDisappearProgress(1, track.visibilityAlpha, 0)
       if (state === 'FIREWORKS') {
         if (stateElapsed >= FIREWORKS_TO_CARD_DELAY_SEC) {
           this.stateMachine.transition('INVITATION_DISPLAY')
@@ -505,17 +489,16 @@ export class ARInvitationExperience {
         }
       }
     } else {
-      this.avatarController.setVisibilityFade(track.visibilityAlpha, track.recoveryScale)
+      this.videoAvatar.setVisibilityFade(track.visibilityAlpha, track.recoveryScale)
       if (state === 'GREETING') {
         if (stateElapsed >= GREETING_DURATION_SEC) {
           this.stateMachine.transition('SPEAKING')
         }
       } else if (state === 'SPEAKING') {
         this.speakingFallbackTimer += dt
-        const expectedDur =
-          this.audioController.getDuration() || this.lipSync.getData()?.duration || 43
+        const expectedDur = this.videoAvatar.getDuration() || 12.2
         if (
-          !this.audioController.isPlaying() &&
+          !this.videoAvatar.isPlaying() &&
           this.speakingFallbackTimer > expectedDur + 0.6
         ) {
           this.stateMachine.transition('CELEBRATING')
@@ -540,12 +523,6 @@ export class ARInvitationExperience {
       activeOnCard,
       track.visibilityAlpha,
     )
-    this.bodyAnimation.update(dt)
-
-    const audioTime = this.audioController.isPlaying()
-      ? this.audioController.getCurrentTime()
-      : this.speakingFallbackTimer
-    this.facialAnimation.update(dt, state, this.lipSync, audioTime)
 
     this.fireworksEffect.update(dt)
 
@@ -568,16 +545,13 @@ export class ARInvitationExperience {
   replay(): void {
     this.audioStartedForRun = false
     this.speakingFallbackTimer = 0
-    this.audioController.reset()
-    this.lipSync.resetCursor()
-    this.facialAnimation.reset()
-    this.bodyAnimation.reset()
+    this.videoAvatar.reset()
     this.hologramEffect.reset()
     this.fireworksEffect.reset()
     const tracked = this.trackingLifecycle.isRawTargetPresent()
     this.trackingLifecycle.reset(tracked)
     this.isTargetVisible = tracked
-    this.avatarController.restoreNaturalMaterials(tracked ? 1 : 0)
+    this.videoAvatar.restoreNaturalMaterials(tracked ? 1 : 0)
     this.targetAnchor.setVisible(tracked)
     this.stateMachine.replay(tracked)
   }
@@ -588,8 +562,8 @@ export class ARInvitationExperience {
       return
     }
     this.audioStartedForRun = true
-    this.audioController.reset()
-    this.avatarController.restoreNaturalMaterials(1)
+    this.videoAvatar.pause()
+    this.videoAvatar.restoreNaturalMaterials(1)
     if (cur === 'APPEARING') {
       this.stateMachine.transition('GREETING')
       this.stateMachine.transition('SPEAKING')
@@ -603,8 +577,8 @@ export class ARInvitationExperience {
   }
 
   private toggleMute(): void {
-    const next = !this.audioController.isMuted()
-    this.audioController.setMuted(next)
+    const next = !this.videoAvatar.isMuted()
+    this.videoAvatar.setMuted(next)
     this.ui.setMuted(next)
   }
 
@@ -631,7 +605,7 @@ export class ARInvitationExperience {
 
   private applyOrientationTilt(): void {
     const tilt = this.orientationMode === 'tabletop' ? TABLETOP_MODEL_TILT_X : 0
-    this.avatarController.setTiltX(tilt)
+    this.videoAvatar.setTiltX(tilt)
     this.hologramEffect.setTiltX(tilt)
   }
 
@@ -668,8 +642,12 @@ export class ARInvitationExperience {
       triangles: this.renderer?.info.render.triangles ?? 0,
       activeParticles: this.fireworksEffect.getActiveParticleCount(),
       state: this.stateMachine.getState(),
-      avatarStats: this.avatarController.getStats(),
-      lipSyncSource: this.lipSync.getData()?.source ?? 'unloaded',
+      avatarStats: {
+        boneCount: 0,
+        morphTargetCount: 0,
+        heightMeters: this.videoAvatar.getAvatarHeight(),
+      },
+      lipSyncSource: 'video-avatar',
     }
   }
 
@@ -677,9 +655,7 @@ export class ARInvitationExperience {
     document.removeEventListener('visibilitychange', this.visibilityHandler)
     this.trackingController.dispose()
     this.previewController.dispose()
-    this.audioController.dispose()
-    this.bodyAnimation.dispose()
-    this.avatarController.dispose()
+    this.videoAvatar.dispose()
     this.hologramEffect.dispose()
     this.fireworksEffect.dispose()
     this.shadowCatcher?.geometry.dispose()

@@ -16,6 +16,7 @@ const MIME_TYPES: Record<string, string> = {
   '.gltf': 'model/gltf+json',
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
+  '.mp4': 'video/mp4',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
@@ -45,7 +46,33 @@ function serveStaticMounts(): Plugin {
           }
           if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
             const ext = path.extname(resolved).toLowerCase()
-            res.setHeader('Content-Type', MIME_TYPES[ext] ?? 'application/octet-stream')
+            const stat = fs.statSync(resolved)
+            const contentType = MIME_TYPES[ext] ?? 'application/octet-stream'
+            const range = req.headers.range
+            if (range) {
+              const match = /bytes=(\d+)-(\d*)/.exec(range)
+              if (match) {
+                const start = Number(match[1])
+                const end = match[2] ? Math.min(Number(match[2]), stat.size - 1) : stat.size - 1
+                if (start >= stat.size || start > end) {
+                  res.statusCode = 416
+                  res.setHeader('Content-Range', `bytes */${stat.size}`)
+                  res.end()
+                  return
+                }
+                res.statusCode = 206
+                res.setHeader('Content-Range', `bytes ${start}-${end}/${stat.size}`)
+                res.setHeader('Accept-Ranges', 'bytes')
+                res.setHeader('Content-Length', String(end - start + 1))
+                res.setHeader('Content-Type', contentType)
+                res.setHeader('Cache-Control', 'no-cache')
+                fs.createReadStream(resolved, { start, end }).pipe(res)
+                return
+              }
+            }
+            res.setHeader('Content-Type', contentType)
+            res.setHeader('Content-Length', String(stat.size))
+            res.setHeader('Accept-Ranges', 'bytes')
             res.setHeader('Cache-Control', 'no-cache')
             fs.createReadStream(resolved).pipe(res)
             return

@@ -7,7 +7,7 @@ import { applyCrop } from '../node_modules/@8thwall/image-target-cli/src/apply.j
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
-const SOURCE_IMAGE = path.join(ROOT, 'card-v3.png')
+const SOURCE_IMAGE = path.join(ROOT, 'card-v4.png')
 const TARGET_NAME = 'hololab-card'
 const OUTPUT_DIR = path.join(ROOT, 'assets', 'image-targets', TARGET_NAME)
 
@@ -25,7 +25,7 @@ async function main() {
     throw new Error(`Could not read image dimensions from ${SOURCE_IMAGE}`)
   }
 
-  // card-v3.png is 1089x1445 portrait, so isRotated = false
+  // Portrait card image, so isRotated = false for portrait
   const isRotated = metadata.width > metadata.height
   const geometry = getDefaultCrop(
     { width: metadata.width, height: metadata.height },
@@ -45,7 +45,7 @@ async function main() {
   targetJson.metadata = {
     brand: 'HOLOLAB',
     isPlaceholder: false,
-    sourceFile: 'card-v3.png',
+    sourceFile: 'card-v4.png',
   }
   await fs.writeFile(dataPath, `${JSON.stringify(targetJson, null, 2)}\n`, 'utf8')
 
